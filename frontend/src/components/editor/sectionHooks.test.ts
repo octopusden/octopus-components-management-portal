@@ -476,12 +476,20 @@ describe('useJiraSection', () => {
     expect('jiraHotfixVersionFormat' in result.current.slice.request).toBe(false)
   })
 
-  it('sends jiraHotfixVersionFormat when both hotfix paths are editable', () => {
+  it('sends the new jiraHotfixVersionFormat string when its value changes', () => {
+    const { result } = renderHook(() =>
+      useJiraSection(makeComponent({ jiraHotfixVersionFormat: 'HF' }, { jira: { projectKey: 'P' } }), vis),
+    )
+    act(() => result.current.set('hotfixVersionFormat', '$major.$minor.$service-$fix'))
+    expect(result.current.slice.request.jiraHotfixVersionFormat).toBe('$major.$minor.$service-$fix')
+  })
+
+  it('editing an unrelated jira field does not send an unchanged jiraHotfixVersionFormat', () => {
     const { result } = renderHook(() =>
       useJiraSection(makeComponent({ jiraHotfixVersionFormat: 'HF' }, { jira: { projectKey: 'P' } }), vis),
     )
     act(() => result.current.set('projectKey', 'P2'))
-    expect(result.current.slice.request.jiraHotfixVersionFormat).toBe('HF')
+    expect('jiraHotfixVersionFormat' in result.current.slice.request).toBe(false)
   })
 
   it('does NOT send releasesInDefaultBranch when field is hidden', () => {
@@ -539,11 +547,11 @@ describe('useJiraSection', () => {
     expect(result.current.slice.request.baseConfiguration?.jira?.projectKey).toBe('')
   })
 
-  // Top-level component scalars keep their existing null-clear contract.
-  it('keeps the top-level hotfix version format on the null-clear contract', () => {
+  // Server PATCH: "" clears jiraHotfixVersionFormat; null is ignored (no-op).
+  it('erasing a non-empty jiraHotfixVersionFormat sends "" (server clears), not null', () => {
     const { result } = renderHook(() => useJiraSection(makeComponent({ jiraHotfixVersionFormat: 'X' }), vis))
     act(() => result.current.set('hotfixVersionFormat', ''))
-    expect(result.current.slice.request.jiraHotfixVersionFormat).toBeNull()
+    expect(result.current.slice.request.jiraHotfixVersionFormat).toBe('')
   })
 })
 
