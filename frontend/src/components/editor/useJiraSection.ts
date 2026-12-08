@@ -265,7 +265,7 @@ export function useJiraSection(component: ComponentDetail, options: JiraSectionO
       // never sent. Untouched is omitted.
       ...(isFieldEditable('jira.hotfixVersionFormat') &&
       isFieldEditable('component.jiraHotfixVersionFormat') &&
-      (state.hotfixVersionFormat || null) !== (component.jiraHotfixVersionFormat ?? null)
+      (state.hotfixVersionFormat || null) !== (component.jiraHotfixVersionFormat || null)
         ? { jiraHotfixVersionFormat: state.hotfixVersionFormat || '' }
         : {}),
       baseConfiguration: {
