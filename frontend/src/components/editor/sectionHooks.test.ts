@@ -492,6 +492,14 @@ describe('useJiraSection', () => {
     expect('jiraHotfixVersionFormat' in result.current.slice.request).toBe(false)
   })
 
+  it('editing an unrelated jira field does not re-send a stored empty jiraHotfixVersionFormat', () => {
+    const { result } = renderHook(() =>
+      useJiraSection(makeComponent({ jiraHotfixVersionFormat: '' }, { jira: { projectKey: 'P' } }), vis),
+    )
+    act(() => result.current.set('projectKey', 'P2'))
+    expect('jiraHotfixVersionFormat' in result.current.slice.request).toBe(false)
+  })
+
   it('does NOT send releasesInDefaultBranch when field is hidden', () => {
     const { result } = renderHook(() =>
       useJiraSection(makeComponent({ releasesInDefaultBranch: false }), { releasesInDefaultBranch: 'hidden' }),
