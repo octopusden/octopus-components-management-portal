@@ -261,8 +261,12 @@ export function useJiraSection(component: ComponentDetail, options: JiraSectionO
       // while the tab renders under `jira.hotfixVersionFormat` — gate on BOTH so
       // client omission matches the server regardless of which path an
       // installation authors the `editable` axis on (same split as externalRegistry).
-      ...(isFieldEditable('jira.hotfixVersionFormat') && isFieldEditable('component.jiraHotfixVersionFormat')
-        ? { jiraHotfixVersionFormat: state.hotfixVersionFormat || null }
+      // Erase sends "" (server clears); null is ignored by the server, so it is
+      // never sent. Untouched is omitted.
+      ...(isFieldEditable('jira.hotfixVersionFormat') &&
+      isFieldEditable('component.jiraHotfixVersionFormat') &&
+      (state.hotfixVersionFormat || null) !== (component.jiraHotfixVersionFormat || null)
+        ? { jiraHotfixVersionFormat: state.hotfixVersionFormat || '' }
         : {}),
       baseConfiguration: {
         jira: jiraPayload,
