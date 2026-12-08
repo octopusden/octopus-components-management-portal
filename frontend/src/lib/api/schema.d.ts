@@ -1782,6 +1782,7 @@ export interface components {
             jiraHotfixVersionFormat?: string;
             labels: string[];
             name: string;
+            origin?: components["schemas"]["ComponentOriginResponse"];
             parentComponentName?: string;
             productType?: string;
             registeredBuildParameters?: components["schemas"]["RegisteredBuildParametersDetail"];
@@ -1817,6 +1818,18 @@ export interface components {
             /** @enum {string} */
             role: "AGGREGATOR" | "MEMBER";
         };
+        /** @description The profile or component template the component was created from. Read-only: set at the create, never changed. */
+        ComponentOriginResponse: {
+            /** @description The profile id or the component template id. */
+            id: string;
+            /** @enum {string} */
+            type: "PROFILE" | "COMPONENT_TEMPLATE";
+            /**
+             * Format: int32
+             * @description The template version the component was created from; null for a profile.
+             */
+            version?: number | null;
+        } | null;
         ComponentProfileResponse: {
             classification: components["schemas"]["Classification"];
             description: string;
@@ -1904,7 +1917,7 @@ export interface components {
             required: boolean;
             /** @enum {string} */
             type: "text" | "select" | "crs-list" | "person";
-            /** @description A crs-list parameter's list, as it is at the time of the call. */
+            /** @description A crs-list parameter's allowed values: its options in configured order, or else its list as it is at the time of the call. */
             values?: string[];
         };
         ComponentTemplateResponse: {
