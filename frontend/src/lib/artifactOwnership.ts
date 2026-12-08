@@ -42,6 +42,11 @@ export interface OwnershipMappingValue {
   base: boolean
   /** Override version range; null for the base mapping. */
   range: string | null
+  /**
+   * The range as stored on the server (exact text), for a loaded row; undefined for an unsaved row.
+   * Lives in the form state, so it survives the editor unmounting on a tab switch.
+   */
+  storedRange?: string | null
   /** Comma-separated group tokens, raw as typed. */
   groups: string
   mode: ArtifactIdMode
@@ -289,6 +294,7 @@ export function fromArtifactId(a: ArtifactId): OwnershipMappingValue {
     serverId: a.id,
     base: isBase,
     range: isBase ? null : a.versionRange ?? null,
+    storedRange: isBase ? null : a.versionRange ?? null,
     groups: a.groupPattern,
     mode: a.mode,
     tokens: a.artifactTokens ?? [],

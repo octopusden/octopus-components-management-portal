@@ -185,9 +185,9 @@ function MappingCard({ mapping, allMappings, conflict, configRanges, supportedGr
 
   // An override's range need not have a configuration row (e.g. one that only changes ownership),
   // and a stored range may differ from its configuration row in whitespace ("[a, b)" vs "[a,b)").
-  // Keep the range the card was loaded with as an option, so the select shows it and the user can
-  // pick it back after choosing another one; picking it back restores the stored text unchanged.
-  const [loadedRange] = useState(mapping.range)
+  // Keep the stored range as an option, so the select shows it and the user can pick it back after
+  // choosing another one; picking it back restores the stored text unchanged.
+  const loadedRange = mapping.storedRange
   const rangeOptions = [...(configRanges ?? [])]
   if (loadedRange && !rangeOptions.some((r) => sameRange(r, loadedRange))) rangeOptions.push(loadedRange)
   const selectedRange = rangeOptions.find((r) => sameRange(r, mapping.range)) ?? mapping.range ?? ''

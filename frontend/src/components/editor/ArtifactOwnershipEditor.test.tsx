@@ -34,10 +34,12 @@ const base = (over: Partial<OwnershipMappingValue> = {}): OwnershipMappingValue 
   tokens: over.tokens ?? [],
 })
 
+// A loaded override: its stored range is the range it came with from the server.
 const override = (over: Partial<OwnershipMappingValue> = {}): OwnershipMappingValue => ({
   id: over.id ?? 'o1',
   base: false,
   range: over.range ?? '[1.0,2.0)',
+  storedRange: over.storedRange ?? over.range ?? '[1.0,2.0)',
   groups: over.groups ?? 'com.example.foo',
   mode: over.mode ?? 'ALL',
   tokens: over.tokens ?? [],
@@ -210,6 +212,24 @@ describe('ArtifactOwnershipEditor', () => {
       render(<Spy />)
       await userEvent.selectOptions(rangeSelect(), '[1.0,2.0)')
       expect(latest[0]!.range).toBe('[1.0,2.0)')
+      await userEvent.selectOptions(rangeSelect(), '[1.0.36-0000, 1.0.37-0000)')
+      expect(latest[0]!.range).toBe('[1.0.36-0000, 1.0.37-0000)')
+      expect(toArtifactIdRequests(latest[0]!)).toEqual(toArtifactIdRequests(stored))
+    })
+
+    it('keeps the stored range selectable after the editor remounts (tab switch) with an edited range', async () => {
+      const stored = override({ range: '[1.0.36-0000, 1.0.37-0000)' })
+      let latest: OwnershipMappingValue[] = [stored]
+      const onChange = (next: OwnershipMappingValue[]) => {
+        latest = next
+      }
+      const first = render(<ArtifactOwnershipEditor value={latest} onChange={onChange} configRanges={['[1.0,2.0)']} />)
+      await userEvent.selectOptions(rangeSelect(), '[1.0,2.0)')
+      expect(latest[0]!.range).toBe('[1.0,2.0)')
+      // The Build tab unmounts on a tab switch; the page-level form keeps the edited value.
+      first.unmount()
+      render(<ArtifactOwnershipEditor value={latest} onChange={onChange} configRanges={['[1.0,2.0)']} />)
+      expect(rangeSelect().value).toBe('[1.0,2.0)')
       await userEvent.selectOptions(rangeSelect(), '[1.0.36-0000, 1.0.37-0000)')
       expect(latest[0]!.range).toBe('[1.0.36-0000, 1.0.37-0000)')
       expect(toArtifactIdRequests(latest[0]!)).toEqual(toArtifactIdRequests(stored))
