@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ArtifactOwnershipEditor } from './ArtifactOwnershipEditor'
-import type { OwnershipMappingValue } from '../../lib/artifactOwnership'
+import { toArtifactIdRequests, type OwnershipMappingValue } from '../../lib/artifactOwnership'
 
 function Harness({
   initial,
@@ -29,6 +29,15 @@ const base = (over: Partial<OwnershipMappingValue> = {}): OwnershipMappingValue 
   id: over.id ?? 'm1',
   base: true,
   range: null,
+  groups: over.groups ?? 'com.example.foo',
+  mode: over.mode ?? 'ALL',
+  tokens: over.tokens ?? [],
+})
+
+const override = (over: Partial<OwnershipMappingValue> = {}): OwnershipMappingValue => ({
+  id: over.id ?? 'o1',
+  base: false,
+  range: over.range ?? '[1.0,2.0)',
   groups: over.groups ?? 'com.example.foo',
   mode: over.mode ?? 'ALL',
   tokens: over.tokens ?? [],
@@ -179,5 +188,59 @@ describe('ArtifactOwnershipEditor', () => {
     render(<ArtifactOwnershipEditor value={[base()]} onChange={onChange} configRanges={[]} disabled />)
     expect(screen.queryByRole('button', { name: /Add one more groupId/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove mapping/ })).not.toBeInTheDocument()
+  })
+
+  describe('override version range', () => {
+    const rangeSelect = () => screen.getByLabelText('Override version range') as HTMLSelectElement
+
+    it('shows a range that has no configuration row as selected', () => {
+      render(<Harness initial={[override({ range: '[1.0.36-0000, 1.0.37-0000)' })]} configRanges={['[1.0,2.0)']} />)
+      expect(rangeSelect().value).toBe('[1.0.36-0000, 1.0.37-0000)')
+      expect(screen.getByRole('option', { name: '[1.0.36-0000, 1.0.37-0000) (no configuration)' })).toBeInTheDocument()
+    })
+
+    it('picking that range back after another one restores the stored range unchanged', async () => {
+      const stored = override({ range: '[1.0.36-0000, 1.0.37-0000)' })
+      let latest: OwnershipMappingValue[] = []
+      function Spy() {
+        const [value, setValue] = useState([stored])
+        latest = value
+        return <ArtifactOwnershipEditor value={value} onChange={setValue} configRanges={['[1.0,2.0)']} />
+      }
+      render(<Spy />)
+      await userEvent.selectOptions(rangeSelect(), '[1.0,2.0)')
+      expect(latest[0]!.range).toBe('[1.0,2.0)')
+      await userEvent.selectOptions(rangeSelect(), '[1.0.36-0000, 1.0.37-0000)')
+      expect(latest[0]!.range).toBe('[1.0.36-0000, 1.0.37-0000)')
+      expect(toArtifactIdRequests(latest[0]!)).toEqual(toArtifactIdRequests(stored))
+    })
+
+    it('matches a configuration range that differs only in whitespace, without a duplicate option', () => {
+      const onChange = vi.fn()
+      render(
+        <ArtifactOwnershipEditor
+          value={[override({ range: '[1.0, 2.0)' })]}
+          onChange={onChange}
+          configRanges={['[1.0,2.0)', '[2.0,3.0)']}
+        />,
+      )
+      expect(rangeSelect().value).toBe('[1.0,2.0)')
+      expect(Array.from(rangeSelect().options, (o) => o.value)).toEqual(['[1.0,2.0)', '[2.0,3.0)'])
+      expect(screen.queryByText(/no configuration/)).not.toBeInTheDocument()
+    })
+
+    it('a new override skips a range already overridden in another whitespace form', async () => {
+      const onChange = vi.fn()
+      render(
+        <ArtifactOwnershipEditor
+          value={[base(), override({ range: '[1.0, 2.0)' })]}
+          onChange={onChange}
+          configRanges={['[1.0,2.0)', '[2.0,3.0)']}
+        />,
+      )
+      await userEvent.click(screen.getByRole('button', { name: /Add version-range override/ }))
+      const next = onChange.mock.calls[0]![0] as OwnershipMappingValue[]
+      expect(next[next.length - 1]!.range).toBe('[2.0,3.0)')
+    })
   })
 })

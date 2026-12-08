@@ -100,12 +100,19 @@ export function legacyArtifactPattern(
   return `(?!(?:${body})$)[\\w-\\.]+`
 }
 
-/**
- * A mapping's effective range as a comparison key: base ⇒ ALL_VERSIONS, an override's range with
- * whitespace stripped (migrated data has "[a, b)" next to "[a,b)" for the same range).
- */
+/** A version range with whitespace stripped (migrated data has "[a, b)" next to "[a,b)" for the same range). */
+function compactRange(range: string | null): string {
+  return (range ?? '').replace(/\s+/g, '')
+}
+
+/** Do two version ranges name the same range, ignoring whitespace? */
+export function sameRange(a: string | null, b: string | null): boolean {
+  return compactRange(a) === compactRange(b)
+}
+
+/** A mapping's effective range as a comparison key: base ⇒ ALL_VERSIONS, an override's range compacted. */
 function rangeKey(m: OwnershipMappingValue): string {
-  return m.base ? OWNERSHIP_ALL_VERSIONS : (m.range ?? '').replace(/\s+/g, '')
+  return m.base ? OWNERSHIP_ALL_VERSIONS : compactRange(m.range)
 }
 
 /** Local EXPLICIT tokens of OTHER mappings sharing a group token in the same range. */
@@ -229,7 +236,7 @@ function segmentsDisjoint(a: ParsedRange, b: ParsedRange): boolean {
  * VersionRange) and reports no overlap.
  */
 export function rangesOverlap(a: string | null, b: string | null): boolean {
-  if (a !== null && b !== null && a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) return false
+  if (a !== null && b !== null && sameRange(a, b)) return false
   const ras = parseRange(a)
   const rbs = parseRange(b)
   if (ras.includes(null) || rbs.includes(null)) return false
