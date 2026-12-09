@@ -2736,4 +2736,26 @@ describe('ComponentDetailPage — groupId/VCS-host Save gate', () => {
     expect(save).toBeDisabled()
     expect(save.parentElement).toHaveAttribute('title', 'Fix 1 VCS host before saving')
   })
+
+  it('blocks Save when a GIT VCS entry has no tag', () => {
+    mockedUsePortalLinks.mockReturnValue({
+      data: { jiraBaseUrl: null, gitBaseUrl: 'https://bitbucket.example.com', tcBaseUrl: null, dmsBaseUrl: null },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as unknown as ReturnType<typeof usePortalLinks>)
+    const comp: ComponentDetail = {
+      ...editable,
+      configurations: [
+        {
+          ...baseComponent.configurations[0]!,
+          vcsEntries: [{ id: 'e-1', name: 'main', vcsPath: 'ssh://git@bitbucket.example.com/r.git', repositoryType: 'GIT', tag: '', sortOrder: 0 }],
+        },
+      ],
+    }
+    renderPage(comp, user)
+    const save = screen.getByRole('button', SAVE)
+    expect(save).toBeDisabled()
+    expect(save.parentElement).toHaveAttribute('title', 'Fix 1 VCS tag before saving')
+  })
 })

@@ -514,3 +514,35 @@ describe('VcsTab — VCS Root wording', () => {
     expect(screen.getByText('No VCS Roots. Click "Add VCS Root" to create one.')).toBeInTheDocument()
   })
 })
+
+describe('VcsTab — a GIT (or untyped) VCS root needs a tag', () => {
+  it('shows "Tag is required" on a new root left without a tag, and not on the other row', () => {
+    renderTab(makeComponent())
+    fireEvent.click(screen.getByRole('button', { name: /add vcs root/i }))
+    fireEvent.change(screen.getAllByPlaceholderText('ssh://git@...')[1]!, { target: { value: 'ssh://git@example.com/new.git' } })
+    const error = screen.getByText('Tag is required')
+    expect(error.closest('.rounded-md')).toContainElement(screen.getAllByPlaceholderText('ssh://git@...')[1]!)
+    expect(screen.getAllByPlaceholderText('Tag pattern')[0]).not.toHaveAttribute('aria-invalid')
+    expect(screen.getAllByPlaceholderText('Tag pattern')[1]).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('treats a whitespace-only tag as missing', () => {
+    renderTab(makeComponent())
+    fireEvent.change(screen.getByPlaceholderText('Tag pattern'), { target: { value: '   ' } })
+    expect(screen.getByText('Tag is required')).toBeInTheDocument()
+  })
+
+  it('shows no tag error for a non-GIT root without a tag', () => {
+    renderTab(makeComponent({}, makeBaseRow({
+      vcsEntries: [
+        { id: 'v1', sortOrder: 0, name: 'main', vcsPath: 'ssh://git@example.com/r.git', repositoryType: 'SVN', tag: '', branch: 'master', hotfixBranch: null },
+      ],
+    })))
+    expect(screen.queryByText('Tag is required')).toBeNull()
+  })
+
+  it('shows no tag error for a GIT root with a tag', () => {
+    renderTab(makeComponent())
+    expect(screen.queryByText('Tag is required')).toBeNull()
+  })
+})

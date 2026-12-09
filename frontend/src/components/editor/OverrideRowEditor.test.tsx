@@ -1193,3 +1193,25 @@ describe('OverrideRowEditor — Build Working Directory', () => {
     expect(sentChildren().buildWorkingDirectory).toBeNull()
   })
 })
+
+describe('OverrideRowEditor — a GIT (or untyped) VCS root needs a tag', () => {
+  beforeEach(() => {
+    mockQueueUpdate.mockReset()
+    mockOverridesList = []
+  })
+
+  const gitWithoutTag = (): FieldOverride => ({
+    id: 'fo-vcs-tag', overriddenAttribute: 'vcs.settings', versionRange: '[1,2)', rowType: 'MARKER', value: null,
+    markerChildren: {
+      vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', repositoryType: 'GIT', tag: null }],
+    },
+    createdAt: null, updatedAt: null,
+  })
+
+  it('blocks the save and shows "Tag is required" on the row', async () => {
+    renderEditor({ mode: 'edit', override: gitWithoutTag() })
+    expect(screen.getByText('Tag is required')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^update$/i }))
+    expect(mockQueueUpdate).not.toHaveBeenCalled()
+  })
+})
