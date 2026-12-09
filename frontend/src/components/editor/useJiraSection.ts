@@ -250,8 +250,10 @@ export function useJiraSection(component: ComponentDetail, options: JiraSectionO
         ? { skipCommitCheck: state.skipCommitCheck }
         : {}),
       // Send jiraDisplayName only when it actually changed from the server value.
-      ...((state.displayName || null) !== (component.jiraDisplayName ?? null)
-        ? { jiraDisplayName: state.displayName || null }
+      // Erase sends "" (server clears); null is ignored by the server, so it is
+      // never sent. A stored "" counts as unset.
+      ...((state.displayName || null) !== (component.jiraDisplayName || null)
+        ? { jiraDisplayName: state.displayName || '' }
         : {}),
       // jiraHotfixVersionFormat is a top-level component scalar gated OUTSIDE
       // omitNonEditable — gate its send by effective editability so editing an
