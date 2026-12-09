@@ -220,7 +220,7 @@ const baseComponent: ComponentDetail = {
       build: { buildSystem: 'GRADLE' },
       escrow: null,
       jira: { projectKey: 'PROJ' },
-      vcsEntries: [{ id: 'e-1', name: 'main', vcsPath: 'org/repo', sortOrder: 0 }],
+      vcsEntries: [{ id: 'e-1', name: 'main', vcsPath: 'org/repo', tag: 'v1', sortOrder: 0 }],
       mavenArtifacts: [],
       fileUrlArtifacts: [],
       dockerImages: [],
@@ -1165,6 +1165,7 @@ describe('ComponentDetailPage — Jira/Git quick-links', () => {
                 id: 'e-1',
                 name: 'main',
                 vcsPath: 'ssh://git@bitbucket.example.com:7999/PROJ/components-registry.git',
+                tag: 'v1',
                 sortOrder: 0,
               },
             ],
@@ -1204,6 +1205,7 @@ describe('ComponentDetailPage — Jira/Git quick-links', () => {
                 id: 'e-1',
                 name: 'main',
                 vcsPath: 'https://bitbucket.example.com/scm/PROJ/repo.git',
+                tag: 'v1',
                 sortOrder: 0,
               },
             ],
@@ -1232,7 +1234,7 @@ describe('ComponentDetailPage — Jira/Git quick-links', () => {
             ...baseComponent.configurations![0]!,
             // Only "PROJ" — the URL has a single path segment, so the link
             // can't derive project key + repo and stays hidden.
-            vcsEntries: [{ id: 'e-1', name: 'main', vcsPath: 'ssh://git@bitbucket.example.com/PROJ', sortOrder: 0 }],
+            vcsEntries: [{ id: 'e-1', name: 'main', vcsPath: 'ssh://git@bitbucket.example.com/PROJ', tag: 'v1', sortOrder: 0 }],
           },
         ],
       },

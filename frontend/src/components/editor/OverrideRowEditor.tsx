@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { EnumSelect } from '../ui/EnumSelect'
 import { FieldInfo } from '../ui/FieldInfo'
 import { EntryError, fieldErrorProps } from './EntryError'
+import { vcsTagMissing } from './useVcsSection'
 import { useOverridesDraft } from './overridesDraft'
 import { useToast } from '../../hooks/use-toast'
 import { useFieldConfig } from '../../hooks/useAdminConfig'
@@ -660,6 +661,8 @@ export function OverrideRowEditor({ open, onOpenChange, mode, override, presetAt
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // Same tag rule as the base VCS tab; the row shows the inline "Tag is required".
+    if (selectedMarkerAttr?.childKey === 'vcsEntries' && vcsEntries.some(vcsTagMissing)) return
     const invalid = validateOverrideSubmit({ attribute, overrideType, selectedScalarAttr, selectedMarkerAttr, rangeError, conflictMessage })
     if (invalid) {
       toast({ ...invalid, variant: 'destructive' })
@@ -834,7 +837,8 @@ export function OverrideRowEditor({ open, onOpenChange, mode, override, presetAt
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">Tag</Label>
-                          <Input value={entry.tag} onChange={(e) => updateVcs(i, 'tag', e.target.value)} placeholder="Tag pattern" className="font-mono text-xs" />
+                          <Input value={entry.tag} onChange={(e) => updateVcs(i, 'tag', e.target.value)} placeholder="Tag pattern" className="font-mono text-xs" aria-invalid={vcsTagMissing(entry) || undefined} />
+                          {vcsTagMissing(entry) && <p className="text-xs text-destructive">Tag is required</p>}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">Hotfix Branch</Label>
