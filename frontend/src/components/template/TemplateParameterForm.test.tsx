@@ -73,6 +73,22 @@ describe('TemplateParameterForm', () => {
     expect(within(add).getAllByRole('option').map((o) => o.textContent).filter(Boolean)).toEqual(['sql', 'ui'])
   })
 
+  it('uses a single dropdown offering only the configured values for a labels list limited to one', () => {
+    render(
+      <TemplateParameterForm
+        parameters={[param('DEPLOYMENT', { label: 'Deployment type', type: 'crs-list', list: 'labels', values: ['helm', 'ansible'], maxSelection: 1, required: false })]}
+        values={{ DEPLOYMENT: [] }}
+        errors={{}}
+        onChange={onChange}
+      />,
+    )
+    const field = screen.getByTestId('template-parameter-DEPLOYMENT')
+    expect(within(field).queryByRole('combobox', { name: 'Add label' })).not.toBeInTheDocument()
+    const select = within(field).getByRole('combobox')
+    fireEvent.click(select)
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'helm', 'ansible'])
+  })
+
   it('opens a person parameter on its default user', () => {
     renderForm({ OWNER: ['jdoe'] })
     expect(within(fieldOf('Component owner')).getByRole('textbox')).toHaveValue('jdoe')

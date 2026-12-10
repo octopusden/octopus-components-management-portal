@@ -59,6 +59,8 @@ const ADMIN: AdminComponentProfiles = {
         parameters: [
           // The registry sends unset settings as null, which the generated types leave out.
           { name: 'CLIENT_CODE', label: 'Client code', type: 'select', required: true, multiple: false, default: ['ABC'], options: ['ABC', 'XYZ'], maxLength: null as unknown as undefined, maxSelection: null as unknown as undefined },
+          { name: 'DEPLOYMENT', label: 'Deployment type', type: 'crs-list', list: 'labels', required: false, multiple: false, default: [], values: ['helm', 'ansible'], maxSelection: 1 },
+          { name: 'LABELS', label: 'Labels', type: 'crs-list', list: 'labels', required: false, multiple: false, default: [], values: Array.from({ length: 12 }, (_, i) => `l${i + 1}`) },
           { name: 'PLUGIN_CODE', label: 'Plugin code', type: 'text', required: true, multiple: false, default: [], pattern: '^[A-Z]+$', maxLength: 16 },
         ],
       },
@@ -148,6 +150,8 @@ describe('TemplatesPanel', () => {
     expect(within(details).getAllByRole('row').map((r) => r.textContent)).toEqual([
       expect.stringContaining('Parameter'),
       expect.stringMatching(/Client code.*CLIENT_CODE.*select.*required.*ABC.*options: ABC, XYZ$/),
+      expect.stringMatching(/Deployment type.*DEPLOYMENT.*crs-list.*optional.*list: labels; values: helm, ansible; max selection: 1$/),
+      expect.stringMatching(/Labels.*LABELS.*list: labels; values: l1, l2, l3, l4, l5, l6, l7, l8, l9, l10 … and 2 more$/),
       expect.stringMatching(/Plugin code.*PLUGIN_CODE.*text.*required.*pattern: \^\[A-Z\]\+\$.*max length: 16/),
     ])
     expect(within(details).getByText('External · not explicit')).toBeInTheDocument()
