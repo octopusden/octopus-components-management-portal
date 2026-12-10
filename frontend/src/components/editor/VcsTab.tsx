@@ -16,7 +16,7 @@ import { coalescePerRangeOverrides, type PerRangeGroup } from './perRangeGroupin
 import { OverrideRowEditor } from './OverrideRowEditor'
 import { EntryError, fieldErrorProps } from './EntryError'
 import type { FieldOverride } from '../../lib/types'
-import type { VcsSection } from './useVcsSection'
+import { vcsTagMissing, type VcsSection } from './useVcsSection'
 
 interface VcsTabProps {
   section: VcsSection
@@ -164,7 +164,8 @@ export function VcsTab({ section, canEdit, gitBaseUrl }: VcsTabProps) {
                   <Label className="text-xs"><FieldLabelText path="vcs.tag" fallback="Tag" /></Label>
                   <FieldInfo path="vcs.tag" label="Tag" />
                 </div>
-                <Input value={entry.tag} onChange={(e) => updateEntry(index, 'tag', e.target.value)} placeholder="Tag pattern" className="font-mono text-xs" />
+                <Input value={entry.tag} onChange={(e) => updateEntry(index, 'tag', e.target.value)} placeholder="Tag pattern" className="font-mono text-xs" aria-invalid={vcsTagMissing(entry) || undefined} />
+                {vcsTagMissing(entry) && <p className="text-xs text-destructive">Tag is required</p>}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-1">

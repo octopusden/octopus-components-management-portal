@@ -109,6 +109,13 @@ function projectVcs(s: VcsState) {
 
 type VcsProjection = ReturnType<typeof projectVcs>
 
+/** A GIT (or untyped) root the save sends (non-blank vcsPath) must carry a tag; the registry
+ *  cannot serve a component with a blank one. Other repository types have no tag rule. */
+export function vcsTagMissing(e: Pick<VcsEntryState, 'vcsPath' | 'repositoryType' | 'tag'>): boolean {
+  const type = e.repositoryType.trim()
+  return e.vcsPath.trim() !== '' && (type === '' || type === 'GIT') && e.tag.trim() === ''
+}
+
 // CRS treats any vcsEntries/buildWorkingDirectory as a VCS write: it warns that
 // the TeamCity chain must be recreated and re-validates every stored root. So an
 // External-Registry-only (or other-tab) save must not echo them.
