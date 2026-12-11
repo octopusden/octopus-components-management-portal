@@ -140,12 +140,15 @@ function makeUser(): User {
   return { username: 'u', roles: [{ name: 'R', permissions: ['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'] }], groups: [] }
 }
 
-function renderPage(component: ComponentDetail, mutateAsync = vi.fn(() => Promise.resolve())) {
+function renderPage(
+  component: ComponentDetail,
+  mutateAsync = vi.fn(() => Promise.resolve()),
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   vi.mocked(useCurrentUser).mockReturnValue({ data: makeUser(), isLoading: false, isError: false, error: null, refetch: vi.fn() } as unknown as ReturnType<typeof useCurrentUser>)
   vi.mocked(useComponent).mockReturnValue({ data: component, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
   vi.mocked(useUpdateComponent).mockReturnValue({ ...idleMutation, mutateAsync } as unknown as ReturnType<typeof useUpdateComponent>)
   vi.mocked(useDeleteComponent).mockReturnValue({ ...idleMutation } as unknown as ReturnType<typeof useDeleteComponent>)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path: '/components', element: <div data-testid="list-page" /> },
@@ -153,13 +156,21 @@ function renderPage(component: ComponentDetail, mutateAsync = vi.fn(() => Promis
     ],
     { initialEntries: ['/components/comp-1'] },
   )
-  return render(
+  const tree = (
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <RouterProvider router={router} />
       </TooltipProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(tree)
+  // Simulate a refetch that brought `next` (the query cache and the hook's data).
+  const refetchTo = (next: ComponentDetail) => {
+    vi.mocked(useComponent).mockReturnValue({ data: next, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
+    client.setQueryData(['component', 'comp-1'], next)
+    view.rerender(tree)
+  }
+  return Object.assign(view, { client, refetchTo })
 }
 
 async function openTab(name: RegExp) {
@@ -926,5 +937,69 @@ describe('ComponentDetailPage — Build Working Directory errors', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: /edit override \[5/i }))
     expect(within(screen.getByRole('dialog')).getByLabelText('Build Working Directory')).toHaveAccessibleDescription(message)
+  })
+})
+
+// #280: a save must carry the version the drafts were based on, so a stale
+// whole-section draft is rejected by CRS's optimistic lock instead of silently
+// overwriting another user's concurrent edit.
+describe('ComponentDetailPage — stale draft base version (#280)', () => {
+  const refetched: ComponentDetail = { ...baseComponent, version: 10, displayName: 'Changed by another user' }
+  const bodyOf = (mock: ReturnType<typeof vi.fn>, call = 0) =>
+    (mock.mock.calls[call] as unknown as [Record<string, unknown> & { baseConfiguration?: { build?: Record<string, unknown> } }])[0]
+  async function saveAndConfirm() {
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^confirm$/i }))
+  }
+
+  it('a dirty section keeps the version its draft was based on when a newer version is refetched', async () => {
+    const mutateAsync = vi.fn(() => Promise.resolve())
+    const view = renderPage(baseComponent, mutateAsync)
+    await openTab(/^Build/)
+    fireEvent.change(screen.getByTestId('enum-build-javaVersion'), { target: { value: '21' } })
+
+    view.refetchTo(refetched)
+    await saveAndConfirm()
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(bodyOf(mutateAsync).version).toBe(9)
+  })
+
+  it('after an optimistic 409 the next save carries the latest version and keeps the draft', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const mutateAsync = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        // CRS rejects the stale version; the hook refetches the latest component.
+        client.setQueryData(['component', 'comp-1'], refetched)
+        vi.mocked(useComponent).mockReturnValue({ data: refetched, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
+        return Promise.reject(new ApiError(409, 'conflict', JSON.stringify({ errorCode: 'OPTIMISTIC_LOCK', errorMessage: 'stale' })))
+      })
+      .mockImplementation(() => Promise.resolve())
+    renderPage(baseComponent, mutateAsync, client)
+    await openTab(/^Build/)
+    fireEvent.change(screen.getByTestId('enum-build-javaVersion'), { target: { value: '21' } })
+
+    await saveAndConfirm()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })))
+
+    await saveAndConfirm()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(bodyOf(mutateAsync, 0).version).toBe(9)
+    expect(bodyOf(mutateAsync, 1).version).toBe(10)
+    expect(bodyOf(mutateAsync, 1).baseConfiguration?.build?.javaVersion).toBe('21')
+  })
+
+  it('a clean page follows the refetched version', async () => {
+    const mutateAsync = vi.fn(() => Promise.resolve())
+    const view = renderPage(baseComponent, mutateAsync)
+    view.refetchTo(refetched)
+    await openTab(/^Build/)
+    fireEvent.change(screen.getByTestId('enum-build-javaVersion'), { target: { value: '21' } })
+
+    await saveAndConfirm()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(bodyOf(mutateAsync).version).toBe(10)
   })
 })

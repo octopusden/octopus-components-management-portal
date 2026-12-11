@@ -139,3 +139,36 @@ describe('useBuildSection', () => {
     expect(result.current.slice.isDirty).toBe(false)
   })
 })
+
+describe('useBuildSection rebase (#280)', () => {
+  it('keeps the draft and recomputes dirty against the newly-saved server value', () => {
+    const { result, rerender } = renderHook(({ c }) => useBuildSection(c), {
+      initialProps: { c: makeComponent() },
+    })
+    act(() => result.current.set('javaVersion', '21'))
+    expect(result.current.slice.isDirty).toBe(true)
+
+    // Another user saved javaVersion '22'. Rebase onto it: the draft stays '21'
+    // and the section is still dirty, now diffed against '22'.
+    const latest = makeComponent({ version: 10, configurations: [baseRow({ build: { buildSystem: 'GRADLE', javaVersion: '22' } })] })
+    act(() => result.current.rebase(latest))
+    rerender({ c: latest })
+    expect(result.current.state.javaVersion).toBe('21')
+    expect(result.current.slice.isDirty).toBe(true)
+    expect(result.current.slice.diff.find((d) => d.label.includes('Java Version'))).toMatchObject({ oldValue: '22', newValue: '21' })
+
+    // Another user saved the same value as the draft: the section reads clean.
+    const converged = makeComponent({ version: 11, configurations: [baseRow({ build: { buildSystem: 'GRADLE', javaVersion: '21' } })] })
+    act(() => result.current.rebase(converged))
+    rerender({ c: converged })
+    expect(result.current.slice.isDirty).toBe(false)
+  })
+
+  it('a clean section follows the rebased server value', () => {
+    const { result } = renderHook(({ c }) => useBuildSection(c), { initialProps: { c: makeComponent() } })
+    const latest = makeComponent({ version: 10, configurations: [baseRow({ build: { buildSystem: 'GRADLE', javaVersion: '22' } })] })
+    act(() => result.current.rebase(latest))
+    expect(result.current.state.javaVersion).toBe('22')
+    expect(result.current.slice.isDirty).toBe(false)
+  })
+})
