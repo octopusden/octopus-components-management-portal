@@ -531,6 +531,18 @@ function ComponentDetailEditor() {
   const dirty = anyDirty(slices) || supportedVersionsSection.isDirty
   const diff = [...collectDiff(slices), ...supportedVersionsSection.diff]
 
+  // The component version the drafts were built on (#280). The combined PATCH
+  // carries it, so a stale whole-section draft is rejected by CRS's optimistic
+  // lock. While the page is clean it follows the server; while dirty a refetch
+  // must NOT advance it (a sibling's newer save would otherwise be overwritten
+  // silently). A successful save or an optimistic 409 re-bases it explicitly.
+  const baseVersionRef = useRef<{ id: string; version: number } | null>(null)
+  useEffect(() => {
+    if (!component) return
+    if (baseVersionRef.current?.id === component.id && dirty) return
+    baseVersionRef.current = { id: component.id, version: component.version }
+  }, [component, dirty])
+
   // Client-side artifact-ownership validity gate: block save while the editor shows unresolved
   // issues (invalid group, empty EXPLICIT, intra-component conflict, overlapping override ranges).
   // The server is the authoritative gate (400/409); this avoids a round-trip on a known-bad state.
@@ -600,7 +612,7 @@ function ComponentDetailEditor() {
     // The override rows in the order sent as `fieldOverrides`, to route its indexed 400s.
     const sentOverrideIds = overridesSection.rowIds
     const request = {
-      ...combineRequest(component.version, slices),
+      ...combineRequest(baseVersionRef.current?.version ?? component.version, slices),
       jiraTaskKey: meta.jiraTaskKey,
       changeComment: meta.changeComment,
     }
@@ -617,6 +629,7 @@ function ComponentDetailEditor() {
       if (patchDirty) {
         const saved = await updateMutation.mutateAsync(request)
         saveWarnings = saved?.warnings ?? []
+        if (saved) baseVersionRef.current = { id: saved.id, version: saved.version }
         // Re-baseline the General/Misc form to the SAVED (server-normalized) component.
         // The GeneralTab re-hydration guard skips while the form is dirty/touched, so without
         // an explicit reset here the form would stay dirty for the rest of the session and a
@@ -721,6 +734,19 @@ function ComponentDetailEditor() {
             setReviewError(conflict.description)
           }
         } else {
+          // Optimistic (stale-version) 409: the hook refetched the latest component.
+          // Keep the drafts, but re-base onto what the other user saved, so the
+          // dirty flag and Review diff are computed against it and the next save
+          // carries its version. One re-base per rejected save, so no retry loop.
+          const latest = queryClient.getQueryData<ComponentDetail>(['component', id ?? ''])
+          if (latest) {
+            baseVersionRef.current = { id: latest.id, version: latest.version }
+            buildSection.rebase(latest)
+            vcsSection.rebase(latest)
+            distributionSection.rebase(latest)
+            jiraSection.rebase(latest)
+            escrowSection.rebase(latest)
+          }
           setReviewOpen(false)
         }
         return

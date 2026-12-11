@@ -133,6 +133,8 @@ export interface JiraSection {
   setBuildSeparate: (separate: boolean, seed?: string) => void
   slice: SectionSlice
   reset: () => void
+  /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
+  rebase: (latest: ComponentDetail) => void
 }
 
 export function useJiraSection(component: ComponentDetail, options: JiraSectionOptions): JiraSection {
@@ -142,7 +144,7 @@ export function useJiraSection(component: ComponentDetail, options: JiraSectionO
     effectiveBuildSystem = selectBaseRow(component)?.build?.buildSystem ?? '',
   } = options
   const isWhiskey = effectiveBuildSystem === 'WHISKEY'
-  const { state, setState, snapshotRef, isDirty, reseed } = useSectionSnapshot(
+  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(
     component,
     snapshotFrom,
     (s) => normalizeJira(s, isWhiskey),
@@ -276,5 +278,5 @@ export function useJiraSection(component: ComponentDetail, options: JiraSectionO
     },
   }
 
-  return { state, set, setMinorSeparate, setBuildSeparate, slice, reset }
+  return { state, set, setMinorSeparate, setBuildSeparate, slice, reset, rebase }
 }

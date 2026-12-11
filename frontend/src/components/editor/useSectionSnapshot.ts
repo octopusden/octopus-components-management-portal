@@ -44,6 +44,8 @@ export function useSectionSnapshot<S>(
   snapshotRef: React.MutableRefObject<S>
   isDirty: boolean
   reseed: () => void
+  /** Re-base onto `latest` (after a 409 refetch) without touching the draft. */
+  rebase: (latest: ComponentDetail) => void
 } {
   const [state, setState] = useState<S>(() => snapshotFrom(component))
   const snapshotRef = useRef<S>(state)
@@ -99,5 +101,16 @@ export function useSectionSnapshot<S>(
     setState(next)
   }
 
-  return { state, setState, snapshotRef, isDirty, reseed }
+  // Used after an optimistic-lock 409: the draft is kept, but the baseline
+  // becomes the freshly-refetched server value, so dirty and the diff are
+  // computed against what another user saved. A clean section follows the
+  // server outright (its draft already equals the old baseline).
+  function rebase(latest: ComponentDetail) {
+    const next = snapshotFrom(latest)
+    if (!isDirty) setState(next)
+    snapshotRef.current = next
+    bumpSnapshot((n) => n + 1)
+  }
+
+  return { state, setState, snapshotRef, isDirty, reseed, rebase }
 }

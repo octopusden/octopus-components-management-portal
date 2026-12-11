@@ -196,6 +196,8 @@ export interface VcsSection {
   removeEntry: (index: number) => void
   slice: SectionSlice
   reset: () => void
+  /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
+  rebase: (latest: ComponentDetail) => void
   /** Registry checkout layout errors on base entries, keyed `<entry index>.<field>`
    *  (`buildWorkingDirectory` for the row's own field). */
   entryErrors: Record<string, string>
@@ -227,7 +229,7 @@ function routeVcsError(path: string, rowIds: string[], stateIndexOfSent: number[
 }
 
 export function useVcsSection(component: ComponentDetail): VcsSection {
-  const { state, setState, snapshotRef, isDirty, reseed } = useSectionSnapshot(
+  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(
     component,
     snapshotFrom,
     projectVcs,
@@ -343,6 +345,7 @@ export function useVcsSection(component: ComponentDetail): VcsSection {
     removeEntry,
     slice,
     reset,
+    rebase,
     entryErrors,
     overrideEntryErrors,
     applyServerErrors,
