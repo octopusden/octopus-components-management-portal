@@ -694,8 +694,8 @@ function ComponentDetailEditor() {
       // is fixable in place, so keep the Review dialog open with a persistent
       // banner (plus a sticky toast) instead of closing and losing the diff. An
       // `optimistic` (stale-version) conflict has already refetched the latest
-      // snapshot, so the open diff's "from" values are stale — close it and tell
-      // the user to re-apply.
+      // snapshot, so the open diff's "from" values are stale — close it; the
+      // drafts are kept and re-based in the optimistic branch below.
       const conflict = await handleConflict(err)
       if (conflict) {
         toast({ title: conflict.title, description: conflict.description, variant: 'destructive' })
