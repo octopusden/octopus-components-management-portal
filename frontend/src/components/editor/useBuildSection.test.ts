@@ -151,16 +151,17 @@ describe('useBuildSection rebase (#280)', () => {
     // Another user saved javaVersion '22'. Rebase onto it: the draft stays '21'
     // and the section is still dirty, now diffed against '22'.
     const latest = makeComponent({ version: 10, configurations: [baseRow({ build: { buildSystem: 'GRADLE', javaVersion: '22' } })] })
-    act(() => result.current.rebase(latest))
+    // Same order as the page: the refetched component arrives first, then rebase.
     rerender({ c: latest })
+    act(() => result.current.rebase(latest))
     expect(result.current.state.javaVersion).toBe('21')
     expect(result.current.slice.isDirty).toBe(true)
     expect(result.current.slice.diff.find((d) => d.label.includes('Java Version'))).toMatchObject({ oldValue: '22', newValue: '21' })
 
     // Another user saved the same value as the draft: the section reads clean.
     const converged = makeComponent({ version: 11, configurations: [baseRow({ build: { buildSystem: 'GRADLE', javaVersion: '21' } })] })
-    act(() => result.current.rebase(converged))
     rerender({ c: converged })
+    act(() => result.current.rebase(converged))
     expect(result.current.slice.isDirty).toBe(false)
   })
 
