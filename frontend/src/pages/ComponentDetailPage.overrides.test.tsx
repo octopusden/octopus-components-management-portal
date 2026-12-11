@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ComponentDetailPage } from './ComponentDetailPage'
 import type { User } from '@/lib/auth'
@@ -22,7 +22,10 @@ vi.mock('../hooks/useComponent', () => ({
   useComponent: vi.fn(),
   useUpdateComponent: vi.fn(),
   useDeleteComponent: vi.fn(),
-  useFieldOverrides: () => ({ data: mockOverrides() }),
+  // A real query (seeded synchronously) so a refetch of the override baseline is
+  // observable: the page must refetch it after an optimistic 409 (#280).
+  useFieldOverrides: (id: string) =>
+    useQuery({ queryKey: ['field-overrides', id], queryFn: () => Promise.resolve(mockOverrides()), initialData: () => mockOverrides() }),
   useSupportedVersions: () => ({ data: undefined, isLoading: false }),
   useUpdateSupportedVersions: () => ({ mutateAsync: vi.fn(() => Promise.resolve()), isPending: false }),
 }))
@@ -93,6 +96,7 @@ vi.mock('../components/ui/EnumSelect', () => ({
 
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useComponent, useUpdateComponent, useDeleteComponent } from '../hooks/useComponent'
+import { ApiError } from '../lib/api'
 import { TooltipProvider } from '../components/ui/tooltip'
 
 const baseComponent: ComponentDetail = {
@@ -125,12 +129,11 @@ function adminUser(): User {
   return { username: 'u', roles: [{ name: 'R', permissions: ['ACCESS_COMPONENTS', 'CREATE_COMPONENTS', 'EDIT_METADATA'] }], groups: [] }
 }
 
-function renderPage(mutateAsync = vi.fn(() => Promise.resolve())) {
+function renderPage(mutateAsync = vi.fn(() => Promise.resolve()), client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   vi.mocked(useCurrentUser).mockReturnValue({ data: adminUser(), isLoading: false, isError: false, error: null, refetch: vi.fn() } as unknown as ReturnType<typeof useCurrentUser>)
   vi.mocked(useComponent).mockReturnValue({ data: baseComponent, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
   vi.mocked(useUpdateComponent).mockReturnValue({ ...idleMutation, mutateAsync } as unknown as ReturnType<typeof useUpdateComponent>)
   vi.mocked(useDeleteComponent).mockReturnValue({ ...idleMutation } as unknown as ReturnType<typeof useDeleteComponent>)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path: '/components', element: <div data-testid="list-page" /> },
@@ -257,5 +260,46 @@ describe('ComponentDetailPage — per-range distribution variant in the combined
 
     await waitFor(() => expect(screen.getByText('All changes saved')).toBeDefined())
     expect(await screen.findByRole('button', { name: /delete override/i })).toBeDefined()
+  })
+})
+
+// #280: after an optimistic 409 the next save must be built on the refetched
+// override baseline. The page's own override draft is dirty (a delete), so the
+// PATCH carries the desired set; a stale baseline would silently drop a row
+// another user added in the meantime.
+describe('ComponentDetailPage — field overrides after an optimistic 409 (#280)', () => {
+  const otherUsersOverride: FieldOverride = {
+    id: 'fo-other', overriddenAttribute: 'build.mavenVersion', versionRange: '[2.0,3.0)',
+    rowType: 'SCALAR_OVERRIDE', value: '3.9', markerChildren: null, createdAt: null, updatedAt: null,
+  }
+  const refetched: ComponentDetail = { ...baseComponent, version: 10, displayName: 'Changed by another user' }
+
+  it('the save after an optimistic 409 keeps an override another user added that this page had not loaded', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const mutateAsync = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        // Another user added an override and bumped the version; CRS rejects the stale PATCH.
+        mockOverrides.mockReturnValue([seededOverride, otherUsersOverride])
+        client.setQueryData(['component', 'comp-1'], refetched)
+        vi.mocked(useComponent).mockReturnValue({ data: refetched, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
+        return Promise.reject(new ApiError(409, 'conflict', JSON.stringify({ errorCode: 'OPTIMISTIC_LOCK', errorMessage: 'stale' })))
+      })
+      .mockImplementation(() => Promise.resolve())
+    renderPage(mutateAsync, client)
+    await deleteSeededOverride()
+
+    click(screen.getByRole('button', { name: /save changes/i }))
+    click(await screen.findByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    await waitFor(() => expect(screen.getByRole('button', { name: /save changes/i })).toBeDefined())
+
+    click(screen.getByRole('button', { name: /save changes/i }))
+    click(await screen.findByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    const body = (mutateAsync.mock.calls[1] as unknown as [Record<string, unknown>])[0]
+    expect(body.version).toBe(10)
+    // The page's delete still applies; the other user's override must survive it.
+    expect(body.fieldOverrides).toEqual([expect.objectContaining({ overriddenAttribute: 'build.mavenVersion', versionRange: '[2.0,3.0)' })])
   })
 })
