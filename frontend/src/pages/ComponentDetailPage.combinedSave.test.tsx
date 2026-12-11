@@ -750,7 +750,7 @@ describe('ComponentDetailPage — VCS checkout layout errors', () => {
     vi.mocked(useFieldOverrides).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useFieldOverrides>)
   })
   const vcsEntry = (name: string, vcsPath: string, checkoutDirectory?: string) =>
-    ({ id: `id-${name}`, sortOrder: 0, name, vcsPath, repositoryType: 'GIT', checkoutDirectory })
+    ({ id: `id-${name}`, sortOrder: 0, name, vcsPath, repositoryType: 'GIT', tag: 'v1', checkoutDirectory })
   const withVcs: ComponentDetail = {
     ...baseComponent,
     configurations: [{ ...baseComponent.configurations[0]!, vcsEntries: [vcsEntry('core', 'ssh://one'), vcsEntry('feature', 'ssh://two', 'feature')] }],
@@ -779,7 +779,7 @@ describe('ComponentDetailPage — VCS checkout layout errors', () => {
   it('shows a fieldOverrides[j] error on the override row sent at index j, not on the base entries', async () => {
     const marker = (id: string, versionRange: string): FieldOverride => ({
       id, overriddenAttribute: 'vcs.settings', versionRange, rowType: 'MARKER', value: null,
-      markerChildren: { vcsEntries: [{ name: 'core', vcsPath: 'ssh://one' }, { name: 'x', vcsPath: 'ssh://two', checkoutDirectory: 'x' }] },
+      markerChildren: { vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', tag: 'v1' }, { name: 'x', vcsPath: 'ssh://two', tag: 'v1', checkoutDirectory: 'x' }] },
       createdAt: null, updatedAt: null,
     })
     const scalar: FieldOverride = {
@@ -830,7 +830,7 @@ describe('ComponentDetailPage — chain-mismatch warning', () => {
 describe('ComponentDetailPage — VCS checkout layout for a read-only viewer', () => {
   it('shows Source Path, Checkout Directory and Build Working Directory without letting them be edited', async () => {
     const entry = (name: string, vcsPath: string, sortOrder: number, checkoutDirectory?: string) =>
-      ({ id: `id-${name}`, sortOrder, name, vcsPath, repositoryType: 'GIT', sourcePath: 'src', checkoutDirectory })
+      ({ id: `id-${name}`, sortOrder, name, vcsPath, repositoryType: 'GIT', tag: 'v1', sourcePath: 'src', checkoutDirectory })
     renderPage({
       ...baseComponent,
       canEdit: false,
@@ -870,7 +870,7 @@ describe('ComponentDetailPage — chain-mismatch warning on a partly saved save'
 
 describe('ComponentDetailPage — Build Working Directory errors', () => {
   const entry = (name: string, vcsPath: string, checkoutDirectory: string) =>
-    ({ id: `id-${name}`, sortOrder: 0, name, vcsPath, repositoryType: 'GIT', checkoutDirectory })
+    ({ id: `id-${name}`, sortOrder: 0, name, vcsPath, repositoryType: 'GIT', tag: 'v1', checkoutDirectory })
   const withVcs: ComponentDetail = {
     ...baseComponent,
     configurations: [{ ...baseComponent.configurations[0]!, vcsEntries: [entry('core', 'ssh://one', 'core'), entry('feature', 'ssh://two', 'feature')] }],
@@ -903,7 +903,7 @@ describe('ComponentDetailPage — Build Working Directory errors', () => {
     const message = 'must start with the Checkout Directory of a VCS entry'
     const marker = (id: string, versionRange: string): FieldOverride => ({
       id, overriddenAttribute: 'vcs.settings', versionRange, rowType: 'MARKER', value: null,
-      markerChildren: { vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', checkoutDirectory: 'core' }] },
+      markerChildren: { vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', tag: 'v1', checkoutDirectory: 'core' }] },
       createdAt: null, updatedAt: null,
     })
     const scalar: FieldOverride = {

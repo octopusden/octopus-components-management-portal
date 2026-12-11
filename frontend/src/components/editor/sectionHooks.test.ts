@@ -561,6 +561,35 @@ describe('useJiraSection', () => {
     act(() => result.current.set('hotfixVersionFormat', ''))
     expect(result.current.slice.request.jiraHotfixVersionFormat).toBe('')
   })
+
+  // Server PATCH: "" clears jiraDisplayName; null is ignored (no-op).
+  it('erasing a non-empty jiraDisplayName sends "" (server clears), not null', () => {
+    const { result } = renderHook(() => useJiraSection(makeComponent({ jiraDisplayName: 'X' }), vis))
+    act(() => result.current.set('displayName', ''))
+    expect(result.current.slice.request.jiraDisplayName).toBe('')
+  })
+
+  it('changing a jiraDisplayName sends the new value', () => {
+    const { result } = renderHook(() => useJiraSection(makeComponent({ jiraDisplayName: 'X' }), vis))
+    act(() => result.current.set('displayName', 'Y'))
+    expect(result.current.slice.request.jiraDisplayName).toBe('Y')
+  })
+
+  it('editing an unrelated jira field does not send an unchanged jiraDisplayName', () => {
+    const { result } = renderHook(() =>
+      useJiraSection(makeComponent({ jiraDisplayName: 'X' }, { jira: { projectKey: 'P' } }), vis),
+    )
+    act(() => result.current.set('projectKey', 'P2'))
+    expect('jiraDisplayName' in result.current.slice.request).toBe(false)
+  })
+
+  it('editing an unrelated jira field does not re-send a stored empty jiraDisplayName', () => {
+    const { result } = renderHook(() =>
+      useJiraSection(makeComponent({ jiraDisplayName: '' }, { jira: { projectKey: 'P' } }), vis),
+    )
+    act(() => result.current.set('projectKey', 'P2'))
+    expect('jiraDisplayName' in result.current.slice.request).toBe(false)
+  })
 })
 
 describe('useEscrowSection', () => {

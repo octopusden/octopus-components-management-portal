@@ -226,6 +226,8 @@ test.describe.serial('Editor attribute matrix — every tab saves without a fals
         // Name is read-only (the registry names a new entry at the checkout root `main`).
         await page.getByRole('button', { name: /add vcs root/i }).click()
         await page.getByPlaceholder('ssh://git@...').first().fill(`E2E/attr-${SUFFIX}`)
+        // A GIT entry needs a tag, or the save stays disabled.
+        await page.getByPlaceholder('Tag pattern').first().fill('$module-$version')
         await page.getByPlaceholder('Branch pattern').first().fill(`release/${SUFFIX}`)
       },
       assertPersisted: async (page) => {

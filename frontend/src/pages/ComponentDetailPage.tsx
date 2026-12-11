@@ -38,7 +38,7 @@ import { DockerImagesTab } from '../components/editor/DockerImagesTab'
 import { JiraTab } from '../components/editor/JiraTab'
 import { EscrowTab } from '../components/editor/EscrowTab'
 import { useBuildSection } from '../components/editor/useBuildSection'
-import { useVcsSection } from '../components/editor/useVcsSection'
+import { useVcsSection, vcsTagMissing } from '../components/editor/useVcsSection'
 import { useDistributionSection } from '../components/editor/useDistributionSection'
 import { useJiraSection } from '../components/editor/useJiraSection'
 import { useEscrowSection } from '../components/editor/useEscrowSection'
@@ -549,6 +549,7 @@ function ComponentDetailEditor() {
   const vcsHostIssues = vcsSection.entries.filter(
     (e) => e.vcsPath.trim() !== '' && !isVcsHostSupported(e.vcsPath, gitBaseUrl),
   ).length
+  const vcsTagIssues = vcsSection.entries.filter(vcsTagMissing).length
   // SYS-095 rename gate. Client-detectable like the three above, so it blocks Save
   // instead of letting the PATCH round-trip to a CRS 400 — the same helper GeneralTab
   // renders inline, so the blocked Save and the field error always agree.
@@ -1387,9 +1388,11 @@ function ComponentDetailEditor() {
                         ? `Fix ${mavenPrefixIssues} distribution Group ID ${mavenPrefixIssues === 1 ? 'prefix' : 'prefixes'} before saving`
                         : vcsHostIssues > 0
                           ? `Fix ${vcsHostIssues} VCS ${vcsHostIssues === 1 ? 'host' : 'hosts'} before saving`
-                          : renameKeyBlocked
-                            ? 'Fix the Component Key before saving'
-                            : null
+                          : vcsTagIssues > 0
+                            ? `Fix ${vcsTagIssues} VCS ${vcsTagIssues === 1 ? 'tag' : 'tags'} before saving`
+                            : renameKeyBlocked
+                              ? 'Fix the Component Key before saving'
+                              : null
               }
               onDiscard={discardAll}
               onSave={handleOpenReview}

@@ -12,6 +12,7 @@ import {
   isExplicitEmpty,
   legacyArtifactPattern,
   newMappingId,
+  sameRange,
   type OwnershipMappingValue,
 } from '@/lib/artifactOwnership'
 import { cn } from '@/lib/utils'
@@ -69,8 +70,7 @@ export function ArtifactOwnershipEditor({ value, onChange, configRanges, support
   const addBase = () =>
     onChange([...value, { id: newMappingId(), base: true, range: null, groups: '', mode: 'ALL', tokens: [] }])
   const addOverride = () => {
-    const used = new Set(overrideMappings.map((m) => m.range))
-    const free = configRanges.find((r) => !used.has(r)) ?? configRanges[0] ?? ''
+    const free = configRanges.find((r) => !overrideMappings.some((m) => sameRange(m.range, r))) ?? configRanges[0] ?? ''
     onChange([
       ...value,
       {
@@ -183,6 +183,15 @@ function MappingCard({ mapping, allMappings, conflict, configRanges, supportedGr
   const gErr = groupError(mapping, supportedGroups)
   const explicitEmpty = isExplicitEmpty(mapping)
 
+  // An override's range need not have a configuration row (e.g. one that only changes ownership),
+  // and a stored range may differ from its configuration row in whitespace ("[a, b)" vs "[a,b)").
+  // Keep the stored range as an option, so the select shows it and the user can pick it back after
+  // choosing another one; picking it back restores the stored text unchanged.
+  const loadedRange = mapping.storedRange
+  const rangeOptions = [...(configRanges ?? [])]
+  if (loadedRange && !rangeOptions.some((r) => sameRange(r, loadedRange))) rangeOptions.push(loadedRange)
+  const selectedRange = rangeOptions.find((r) => sameRange(r, mapping.range)) ?? mapping.range ?? ''
+
   return (
     <div className={cn('flex flex-col gap-2.5 rounded-lg border p-3', conflict ? 'border-destructive/40' : 'border-input')}>
       <div className="flex items-center justify-between">
@@ -215,13 +224,16 @@ function MappingCard({ mapping, allMappings, conflict, configRanges, supportedGr
             <select
               className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm"
               aria-label="Override version range"
-              value={mapping.range ?? ''}
+              value={selectedRange}
               disabled={disabled}
-              onChange={(e) => onPatch({ range: e.target.value })}
+              onChange={(e) => {
+                const r = e.target.value
+                onPatch({ range: loadedRange && sameRange(r, loadedRange) ? loadedRange : r })
+              }}
             >
-              {(configRanges ?? []).map((r) => (
+              {rangeOptions.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {(configRanges ?? []).some((c) => sameRange(c, r)) ? r : `${r} (no configuration)`}
                 </option>
               ))}
             </select>

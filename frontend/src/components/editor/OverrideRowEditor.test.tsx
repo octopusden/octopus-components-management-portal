@@ -635,6 +635,7 @@ describe('OverrideRowEditor — marker child trim + blank-row filter', () => {
     await userEvent.click(screen.getByRole('button', { name: /add vcs root/i }))
     const vcsPathInputs = await screen.findAllByPlaceholderText('ssh://git@...')
     await userEvent.type(vcsPathInputs[0]!, '  ssh://git@host/repo  ')
+    await userEvent.type(screen.getAllByPlaceholderText('Tag pattern')[0]!, 'v1')
 
     // Row 2 — whitespace-only vcsPath (satisfies HTML5 required) → row dropped
     await userEvent.click(screen.getByRole('button', { name: /add vcs root/i }))
@@ -1071,9 +1072,9 @@ describe('OverrideRowEditor — VCS checkout layout', () => {
     id: 'fo-vcs', overriddenAttribute: 'vcs.settings', versionRange: '[1,2)', rowType: 'MARKER', value: null,
     markerChildren: {
       vcsEntries: [
-        { name: 'core', vcsPath: 'ssh://one', sourcePath: 'src', checkoutDirectory: null },
-        { name: 'alpha', vcsPath: 'ssh://two', sourcePath: null, checkoutDirectory: 'alpha' },
-        { name: 'beta', vcsPath: 'ssh://three', sourcePath: null, checkoutDirectory: 'beta' },
+        { name: 'core', vcsPath: 'ssh://one', tag: 'v1', sourcePath: 'src', checkoutDirectory: null },
+        { name: 'alpha', vcsPath: 'ssh://two', tag: 'v1', sourcePath: null, checkoutDirectory: 'alpha' },
+        { name: 'beta', vcsPath: 'ssh://three', tag: 'v1', sourcePath: null, checkoutDirectory: 'beta' },
       ],
     },
     createdAt: null, updatedAt: null,
@@ -1121,8 +1122,8 @@ describe('OverrideRowEditor — Checkout Directory on every entry', () => {
     id: 'fo-vcs', overriddenAttribute: 'vcs.settings', versionRange: '[1,2)', rowType: 'MARKER', value: null,
     markerChildren: {
       vcsEntries: [
-        { name: 'core', vcsPath: 'ssh://one' },
-        { name: 'feature', vcsPath: 'ssh://two', checkoutDirectory: 'feature' },
+        { name: 'core', vcsPath: 'ssh://one', tag: 'v1' },
+        { name: 'feature', vcsPath: 'ssh://two', tag: 'v1', checkoutDirectory: 'feature' },
       ],
     },
     createdAt: null, updatedAt: null,
@@ -1160,7 +1161,7 @@ describe('OverrideRowEditor — Build Working Directory', () => {
   const vcsOverride = (buildWorkingDirectory?: string | null): FieldOverride => ({
     id: 'fo-vcs', overriddenAttribute: 'vcs.settings', versionRange: '[1,2)', rowType: 'MARKER', value: null,
     markerChildren: {
-      vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', checkoutDirectory: 'core' }, { name: 'feature', vcsPath: 'ssh://two', checkoutDirectory: 'feature' }],
+      vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', tag: 'v1', checkoutDirectory: 'core' }, { name: 'feature', vcsPath: 'ssh://two', tag: 'v1', checkoutDirectory: 'feature' }],
       buildWorkingDirectory,
     } as FieldOverride['markerChildren'],
     createdAt: null, updatedAt: null,
@@ -1191,5 +1192,27 @@ describe('OverrideRowEditor — Build Working Directory', () => {
     await userEvent.click(screen.getByRole('button', { name: /^update$/i }))
     await waitFor(() => expect(mockQueueUpdate).toHaveBeenCalledOnce())
     expect(sentChildren().buildWorkingDirectory).toBeNull()
+  })
+})
+
+describe('OverrideRowEditor — a GIT (or untyped) VCS root needs a tag', () => {
+  beforeEach(() => {
+    mockQueueUpdate.mockReset()
+    mockOverridesList = []
+  })
+
+  const gitWithoutTag = (): FieldOverride => ({
+    id: 'fo-vcs-tag', overriddenAttribute: 'vcs.settings', versionRange: '[1,2)', rowType: 'MARKER', value: null,
+    markerChildren: {
+      vcsEntries: [{ name: 'core', vcsPath: 'ssh://one', repositoryType: 'GIT', tag: null }],
+    },
+    createdAt: null, updatedAt: null,
+  })
+
+  it('blocks the save and shows "Tag is required" on the row', async () => {
+    renderEditor({ mode: 'edit', override: gitWithoutTag() })
+    expect(screen.getByText('Tag is required')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^update$/i }))
+    expect(mockQueueUpdate).not.toHaveBeenCalled()
   })
 })
