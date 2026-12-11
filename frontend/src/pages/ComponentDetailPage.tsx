@@ -735,9 +735,13 @@ function ComponentDetailEditor() {
           }
         } else {
           // Optimistic (stale-version) 409: the hook refetched the latest component.
-          // Keep the drafts, but re-base onto what the other user saved, so the
-          // dirty flag and Review diff are computed against it and the next save
-          // carries its version. One re-base per rejected save, so no retry loop.
+          // Refetch the override baseline too, so the desired set the next save
+          // sends is built on what the other user saved (not a stale list that
+          // would drop their row). Then keep the drafts, but re-base onto what the
+          // other user saved, so the dirty flag and Review diff are computed
+          // against it and the next save carries its version. One re-base per
+          // rejected save, so no retry loop.
+          await queryClient.refetchQueries({ queryKey: ['field-overrides', id ?? ''], type: 'active' })
           const latest = queryClient.getQueryData<ComponentDetail>(['component', id ?? ''])
           if (latest) {
             baseVersionRef.current = { id: latest.id, version: latest.version }
@@ -1525,8 +1529,9 @@ export function ComponentDetailPage() {
   // In practice these two queries move in lockstep — the combined-save
   // useUpdateComponent invalidates ['field-overrides', id] alongside the
   // component, useUpdateSupportedVersions does the same via
-  // invalidateOverrideAndComponent, and window-focus refetches both — so a fresh
-  // version never pairs with a stale override set. (A fully snapshot-coupled
+  // invalidateOverrideAndComponent, the optimistic-409 path refetches both, and
+  // window-focus refetches both — so a fresh version never pairs with a stale
+  // override set. (A fully snapshot-coupled
   // baseline derived from component.configurations is a possible follow-up.)
   const { data: serverOverrides = [], isLoading: overridesLoading } = useFieldOverrides(id ?? '')
   return (
