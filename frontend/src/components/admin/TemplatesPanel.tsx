@@ -32,10 +32,19 @@ function classificationText(c: ComponentTemplate['classification']): string {
   return parts.join(' · ')
 }
 
+const SHOWN_VALUES = 10
+
+/** The values a `crs-list` parameter offers: the configured options, else the current list. */
+function valuesOf(values: readonly string[]): string {
+  const shown = values.slice(0, SHOWN_VALUES).join(', ')
+  return values.length > SHOWN_VALUES ? `${shown} … and ${values.length - SHOWN_VALUES} more` : shown
+}
+
 function settingsOf(p: TemplateParameter): string {
   const settings: string[] = []
   if (p.options?.length) settings.push(`options: ${p.options.join(', ')}`)
   if (p.list) settings.push(`list: ${p.list}`)
+  if (p.type === 'crs-list' && p.values?.length) settings.push(`values: ${valuesOf(p.values)}`)
   if (p.pattern) settings.push(`pattern: ${p.pattern}`)
   if (p.message) settings.push(`message: ${p.message}`)
   if (p.maxLength != null) settings.push(`max length: ${p.maxLength}`)
