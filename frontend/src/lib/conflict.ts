@@ -12,7 +12,9 @@
  * it and synthesize a message that:
  *   - tells the user *what* happened ("updated by another user");
  *   - tells them *when* if we have the latest server value;
- *   - tells them *what to do next* (reload then re-apply).
+ *   - tells them *what to do next*: their drafts are kept on the page, so
+ *     review them against the latest values and save again (a reload would
+ *     discard them).
  *
  * Contract: `B7.1.6` — see `frontend/src/components/editor/GeneralTab.test.tsx`
  * for the surrounding rename/parent tests, and `ComponentDetailPage` for the
@@ -55,7 +57,7 @@ export function describeOptimisticConflict(
   const when = latest?.updatedAt ?? null
   const description =
     when != null
-      ? `This component was updated by another user at ${when}. Reload to see the latest values, then re-apply your changes.`
-      : 'This component was updated by another user since you started editing. Reload to see the latest values, then re-apply your changes.'
+      ? `This component was updated by another user at ${when}. Your changes are kept; review them against the latest values and save again.`
+      : 'This component was updated by another user since you started editing. Your changes are kept; review them against the latest values and save again.'
   return { title, description }
 }

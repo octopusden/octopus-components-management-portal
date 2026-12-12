@@ -113,10 +113,12 @@ export interface DistributionSection {
   addSecurityGroup: () => void; updateSecurityGroup: (i: number, f: keyof SecurityGroupState, v: string) => void; removeSecurityGroup: (i: number) => void
   slice: SectionSlice
   reset: () => void
+  /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
+  rebase: (latest: ComponentDetail) => void
 }
 
 export function useDistributionSection(component: ComponentDetail): DistributionSection {
-  const { state, setState, snapshotRef, isDirty, reseed } = useSectionSnapshot(
+  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(
     component,
     snapshotFrom,
     normalizeDist,
@@ -219,5 +221,6 @@ export function useDistributionSection(component: ComponentDetail): Distribution
     removeSecurityGroup: (i) => mutateList<SecurityGroupState>('securityGroups', (a) => a.filter((_, idx) => idx !== i)),
     slice,
     reset,
+    rebase,
   }
 }

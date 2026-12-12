@@ -30,7 +30,7 @@ import type { ComponentDetail } from '../lib/types'
  *                    the user can fix the value (e.g. narrow an overlapping range).
  *  - `'optimistic'`— stale `version`; the hook has already refetched the latest
  *                    snapshot, so the caller should close the (now-stale) diff and
- *                    tell the user to re-apply.
+ *                    tell the user their changes are kept.
  *  - `'rms'`       — the write disagrees with CRS's RMS-registered ("ACTUAL")
  *                    value (`RMS_REGISTERED_VALUE_CONFLICT`). Routed to the
  *                    Build tab by the caller — see design.md Decision 5 for why

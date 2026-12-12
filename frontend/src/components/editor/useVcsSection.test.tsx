@@ -188,3 +188,36 @@ describe('useVcsSection — roots are sent only when they changed', () => {
     expect(base?.vcsEntries).toHaveLength(1)
   })
 })
+
+describe('useVcsSection rebase (#280)', () => {
+  // The VCS section is normalized (projectVcs), so the rebase has to compare the
+  // draft against the refetched roots, not the raw draft state.
+  const root = (branch: string) =>
+    makeBaseRow({
+      vcsEntries: [{ id: 'vcs-1', sortOrder: 0, name: 'main', vcsPath: 'ssh://git@example.com/repo.git', repositoryType: 'GIT', tag: 'v$version', branch, hotfixBranch: null }],
+    })
+
+  it('keeps the draft and recomputes dirty against the rebased roots', () => {
+    const { result, rerender } = renderHook(({ c }) => useVcsSection(c), {
+      initialProps: { c: makeComponent() },
+      wrapper: wrapper(),
+    })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    expect(result.current.slice.isDirty).toBe(true)
+
+    // Another user changed the branch to 'release'. Same order as the page: the
+    // refetched component arrives first, then rebase.
+    const latest = makeComponent({ version: 6 }, root('release'))
+    rerender({ c: latest })
+    act(() => result.current.rebase(latest))
+    expect(result.current.slice.isDirty).toBe(true)
+    expect(result.current.slice.request.baseConfiguration?.vcsEntries?.[0]?.branch).toBe('develop')
+
+    // Another user saved the same branch as the draft: the section reads clean.
+    const converged = makeComponent({ version: 7 }, root('develop'))
+    rerender({ c: converged })
+    act(() => result.current.rebase(converged))
+    expect(result.current.slice.isDirty).toBe(false)
+    expect(result.current.slice.request.baseConfiguration).toBeUndefined()
+  })
+})

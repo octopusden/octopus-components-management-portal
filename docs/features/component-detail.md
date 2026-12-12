@@ -200,6 +200,8 @@ For an optimistic-lock `409 Conflict`, this flow now lives in [`useOptimisticCon
 
 This is the lighter path Plan §7.1.6 explicitly allowed. The full ConflictResolutionDialog with field-level diff and merge actions is deferred to B7.2.
 
+Every save carries the component version its drafts were built on, not the latest one: while the page has unsaved edits, a background refetch does not advance that version, so a stale section draft is rejected with the optimistic-lock 409 instead of silently overwriting another user's change. After that 409 the drafts are kept and re-based onto the refetched server values, so the Review diff shows what the other user changed and the next save goes through. The override baseline is refetched on that 409 as well, so the next save's override set is built on the same server state. Trade-off: while dirty, your own write that bumps the version in the meantime (e.g. Unarchive) makes the next combined save fail once with a 409 against your own change; it re-bases and goes through on the retry.
+
 All three persistent conflict banners (the Review-dialog `reviewError`, the Jira-tab `jiraConflict`, and the Build-tab `buildConflict`) are cleared not only at the start of the next save but also when the page navigates to a different component without remounting — the same id-change effect that re-hydrates the General/Misc form (`ComponentDetailPage.tsx`). Without this, a conflict raised on one component could otherwise still be showing after navigating to another.
 
 ## Archiving (readiness gate)

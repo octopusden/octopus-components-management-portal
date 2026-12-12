@@ -30,8 +30,11 @@ describe('describeOptimisticConflict (B7.1.6)', () => {
     expect(result.title).toBe('Save conflict')
     expect(result.description).toMatch(/updated by another user/i)
     // Without server data we don't know who or when, so the description must
-    // tell the user what to do next instead of inventing information.
-    expect(result.description).toMatch(/reload/i)
+    // tell the user what to do next instead of inventing information. The
+    // drafts are kept, so it must not send them to a reload.
+    expect(result.description).toMatch(/changes are kept/i)
+    expect(result.description).toMatch(/save again/i)
+    expect(result.description).not.toMatch(/reload/i)
   })
 
   it('includes the updatedAt timestamp when latest is known', () => {
@@ -40,6 +43,8 @@ describe('describeOptimisticConflict (B7.1.6)', () => {
     expect(result.title).toBe('Save conflict')
     // Expose the timestamp so the user can decide whether to re-apply or abandon.
     expect(result.description).toContain(updatedAt)
+    expect(result.description).toMatch(/changes are kept/i)
+    expect(result.description).not.toMatch(/reload/i)
   })
 
   it('treats null updatedAt the same as missing latest', () => {
