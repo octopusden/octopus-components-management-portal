@@ -21,6 +21,7 @@ import { portalCreateRules } from '../../lib/component/portalCreateRules'
 import { reviewProblems } from '../../lib/component/templateReview'
 import {
   initialParameterValues,
+  takesSeveral,
   templateParameterErrors,
   templateRunBody,
   type TemplateParameter,
@@ -49,7 +50,7 @@ function settingsOf(p: TemplateParameter): string {
   if (p.message) settings.push(`message: ${p.message}`)
   if (p.maxLength != null) settings.push(`max length: ${p.maxLength}`)
   if (p.maxSelection != null) settings.push(`max selection: ${p.maxSelection}`)
-  if (p.multiple) settings.push('several values')
+  if (takesSeveral(p)) settings.push('several values')
   return settings.join('; ')
 }
 

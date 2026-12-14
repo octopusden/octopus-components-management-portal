@@ -36,8 +36,9 @@ describe('templateParameterErrors', () => {
       expect(errorsOf(param('CODE'), ['ABC', 'ABC'])).toBeUndefined()
     })
 
-    it('makes a labels list limited to one value a single choice', () => {
-      const one = param('DEPLOYMENT', { type: 'crs-list', list: 'labels', values: ['helm', 'ansible'], maxSelection: 1 })
+    // The registry reports the labels list as multiple, limited or not.
+    it('makes a labels list limited to one value a single choice, though the registry reports it as multiple', () => {
+      const one = param('DEPLOYMENT', { type: 'crs-list', list: 'labels', multiple: true, values: ['helm', 'ansible'], maxSelection: 1 })
       expect(takesSeveral(one)).toBe(false)
       expect(errorsOf(one, ['helm'])).toBeUndefined()
       expect(errorsOf(one, ['helm', 'ansible'])).toBe('DEPLOYMENT takes one value')
@@ -45,13 +46,13 @@ describe('templateParameterErrors', () => {
 
     it('keeps a labels list with a larger or no limit several', () => {
       for (const maxSelection of [2, null as unknown as undefined]) {
-        const p = param('LABELS', { type: 'crs-list', list: 'labels', values: ['a', 'b'], maxSelection })
+        const p = param('LABELS', { type: 'crs-list', list: 'labels', multiple: true, values: ['a', 'b'], maxSelection })
         expect(takesSeveral(p)).toBe(true)
       }
-      expect(errorsOf(param('LABELS', { type: 'crs-list', list: 'labels', values: ['a', 'b', 'c'], maxSelection: 2 }), ['a', 'b'])).toBeUndefined()
+      expect(errorsOf(param('LABELS', { type: 'crs-list', list: 'labels', multiple: true, values: ['a', 'b', 'c'], maxSelection: 2 }), ['a', 'b'])).toBeUndefined()
     })
 
-    it('lets the labels list take several values, though the registry reports it as not multiple', () => {
+    it('lets the labels list take several values even when sent without multiple', () => {
       expect(errorsOf(param('LABELS', { type: 'crs-list', list: 'labels', values: ['a', 'b'] }), ['a', 'b'])).toBeUndefined()
     })
 

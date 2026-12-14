@@ -76,7 +76,7 @@ describe('TemplateParameterForm', () => {
   it('uses a single dropdown offering only the configured values for a labels list limited to one', () => {
     render(
       <TemplateParameterForm
-        parameters={[param('DEPLOYMENT', { label: 'Deployment type', type: 'crs-list', list: 'labels', values: ['helm', 'ansible'], maxSelection: 1, required: false })]}
+        parameters={[param('DEPLOYMENT', { label: 'Deployment type', type: 'crs-list', list: 'labels', multiple: true, values: ['helm', 'ansible'], maxSelection: 1, required: false })]}
         values={{ DEPLOYMENT: [] }}
         errors={{}}
         onChange={onChange}
