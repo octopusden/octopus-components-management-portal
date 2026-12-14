@@ -10,8 +10,13 @@ export function cleanValues(values: readonly string[] | undefined): string[] {
   return [...new Set((values ?? []).map((v) => v.trim()).filter((v) => v !== ''))]
 }
 
-/** The `labels` list takes several values even though the registry reports it as not `multiple`. */
+/**
+ * Whether a parameter takes several values: the registry's `multiple`, which it reports for the
+ * `labels` list, and the `labels` list in any case. A limit of one (`maxSelection` 1) wins over
+ * both and makes it a single choice.
+ */
 export function takesSeveral(parameter: TemplateParameter): boolean {
+  if (parameter.maxSelection === 1) return false
   return parameter.multiple || (parameter.type === 'crs-list' && parameter.list === 'labels')
 }
 
