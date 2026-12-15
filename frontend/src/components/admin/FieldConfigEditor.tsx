@@ -124,8 +124,11 @@ function readEntry(data: Record<string, unknown>, row: CatalogRow): RowView {
     }
   }
 
+  // An absent opt-in entry is hidden (the field is not enabled there). A present entry without a
+  // visibility is editable, as resolveFieldEntry resolves it at runtime.
+  const absentDefault = row.hiddenWhenAbsent && !entry ? 'hidden' : 'editable'
   return {
-    visibility: entry?.visibility ?? (row.hiddenWhenAbsent ? 'hidden' : 'editable'),
+    visibility: entry ? (entry.visibility ?? 'editable') : absentDefault,
     required: entry?.required ?? false,
     defaultValue: entry?.defaultValue ?? '',
     description: entry?.description ?? '',
