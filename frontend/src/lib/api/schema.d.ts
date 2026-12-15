@@ -1725,7 +1725,7 @@ export interface components {
             artifactIds?: components["schemas"]["ArtifactIdRequest"][];
             autoMerge?: boolean;
             autoRelease?: boolean;
-            autoReleaseNoImpact: boolean;
+            autoReleaseNoImpact?: boolean;
             baseConfiguration: components["schemas"]["BaseConfigurationRequest"];
             canBeParent?: boolean;
             /** @description Optional free-text comment describing the change; recorded on the audit row. */
