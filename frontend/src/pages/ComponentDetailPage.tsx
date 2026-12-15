@@ -742,6 +742,7 @@ function ComponentDetailEditor() {
           // against it and the next save carries its version. One re-base per
           // rejected save, so no retry loop.
           await queryClient.refetchQueries({ queryKey: ['field-overrides', id ?? ''], type: 'active' })
+          void queryClient.invalidateQueries({ queryKey: ['component-as-code', id ?? ''] })
           const latest = queryClient.getQueryData<ComponentDetail>(['component', id ?? ''])
           if (latest) {
             baseVersionRef.current = { id: latest.id, version: latest.version }

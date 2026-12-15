@@ -33,5 +33,8 @@ export function useComponentAsCode(id: string, { mode, version }: UseComponentAs
       return api.getText(path)
     },
     enabled: !!id && (!resolved || trimmedVersion.length > 0),
+    // Never show text from before an edit: opening the tab always fetches.
+    staleTime: 0,
+    gcTime: 0,
   })
 }
