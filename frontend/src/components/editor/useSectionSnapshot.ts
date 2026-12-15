@@ -124,8 +124,10 @@ export function useSectionSnapshot<S>(
     if (!isDirty) return
     const next = snapshotFrom(saved)
     snapshotRef.current = next
-    if (!sameDraft(state, next)) setState(next)
-    else bumpSnapshot((n) => n + 1)
+    // `state` is the draft that was sent; a newer one holds edits made while the
+    // save was pending, so it stays and reads dirty against the saved values.
+    if (!sameDraft(state, next)) setState((current) => (current === state ? next : current))
+    bumpSnapshot((n) => n + 1)
   }
 
   return { state, setState, snapshotRef, isDirty, reseed, rebase, acceptSaved }
