@@ -30,6 +30,9 @@ export interface FieldVisibilities {
   solution: FieldVisibility
   // `autoRelease`: dirty-gated and value-compared; hidden/readonly is stripped.
   autoRelease: FieldVisibility
+  // `autoMerge`: same contract as `autoRelease`. `generateVulnerabilityIssues` has no field-config
+  // entry: it is gated by `external` instead (see BuildUpdateRequestParams).
+  autoMerge: FieldVisibility
 }
 
 // Subset of RHF `formState.dirtyFields` that drives clear/omit/REPLACE
@@ -48,6 +51,8 @@ export interface DirtyFlags {
   // old false, so an untouched switch must never be sent. Passed as "interacted" (dirty OR
   // touched), like `solution`.
   autoRelease?: boolean
+  generateVulnerabilityIssues?: boolean
+  autoMerge?: boolean
   systems?: boolean
   // displayName is nullable + unique server-side. The page passes this as "interacted"
   // (dirty OR touched); buildUpdateRequest value-compares against the persisted value so a
@@ -80,6 +85,9 @@ export interface BuildUpdateRequestParams {
   values: GeneralFormValues
   visibilities: FieldVisibilities
   dirtyFields: DirtyFlags
+  /** The component is external (distributionExternal). An external component is always on for
+   *  generateVulnerabilityIssues, and the server rejects false, so it is never sent. */
+  external?: boolean
 }
 
 // Pure mapping from form state + server snapshot to a CRS v4
@@ -95,7 +103,7 @@ export interface BuildUpdateRequestParams {
 //     before useEffect mirrors server state. Without the dirtyFields gate
 //     a fast Save would wipe stored data with form defaults.
 export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentUpdateRequest {
-  const { component, values, visibilities, dirtyFields } = params
+  const { component, values, visibilities, dirtyFields, external = false } = params
 
   // Multi-value system membership: trim, drop blanks, keep-first dedupe
   // (mirrors labels + the server-side canonicalization).
@@ -168,6 +176,13 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
     dirtyFields.autoRelease === true &&
     (values.autoRelease ?? false) !== (component.autoRelease ?? false) &&
     visibilities.autoRelease === 'editable'
+  const autoMergeChanged =
+    dirtyFields.autoMerge === true &&
+    (values.autoMerge ?? false) !== (component.autoMerge ?? false) &&
+    visibilities.autoMerge === 'editable'
+  const generateChanged =
+    dirtyFields.generateVulnerabilityIssues === true &&
+    (values.generateVulnerabilityIssues ?? false) !== (component.generateVulnerabilityIssues ?? false)
   const testComponentChanged = (values.testComponent ?? false) !== (component.testComponent ?? false)
   // Clearing a parent needs the explicit clearParent flag — `parentComponentName:
   // null` reads as "don't touch" server-side. Fires only on non-empty → empty.
@@ -205,6 +220,8 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
     archived: archivedChanged ? values.archived : undefined,
     testComponent: testComponentChanged ? values.testComponent : undefined,
     autoRelease: autoReleaseChanged ? values.autoRelease : undefined,
+    generateVulnerabilityIssues: !external && generateChanged ? values.generateVulnerabilityIssues : undefined,
+    autoMerge: autoMergeChanged ? values.autoMerge : undefined,
     parentComponentName,
     clearParent: clearParent ? true : undefined,
     canBeParent:

@@ -18,6 +18,7 @@ const EXPECTED_KEYS = [
   'component.parentComponentName',
   'component.canBeParent',
   'component.autoRelease',
+  'component.autoMerge',
   'component.groupId',
   'component.solution',
   'component.componentOwner',

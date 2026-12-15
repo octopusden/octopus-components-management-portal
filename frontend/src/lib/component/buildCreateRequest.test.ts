@@ -138,6 +138,24 @@ describe('buildCreateRequest — autoRelease', () => {
   })
 })
 
+describe('buildCreateRequest — generateVulnerabilityIssues + autoMerge', () => {
+  it('internal component: generateVulnerabilityIssues is sent false, autoMerge false', () => {
+    const req = buildCreateRequest(makeForm({ distributionExternal: false }))
+    expect(req.generateVulnerabilityIssues).toBe(false)
+    expect(req.autoMerge).toBe(false)
+  })
+
+  it('external component: generateVulnerabilityIssues is never sent false', () => {
+    const req = buildCreateRequest(makeForm({ distributionExternal: true }))
+    expect(req.generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('autoMerge is stripped when the field is hidden or readonly', () => {
+    const req = buildCreateRequest(makeForm({ name: 'svc-new' }), undefined, (field) => field !== 'autoMerge')
+    expect('autoMerge' in req).toBe(false)
+  })
+})
+
 describe('buildCreateRequest — scratch mode (no source)', () => {
   it('builds the from-scratch payload mirroring the legacy CreateComponentDialog shape', () => {
     const req = buildCreateRequest(makeForm({ name: 'widget', displayName: 'Widget' }))

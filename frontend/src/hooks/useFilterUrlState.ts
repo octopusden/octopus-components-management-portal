@@ -43,6 +43,8 @@ const TRISTATE_KEYS = [
   'canBeParent',
   'solution',
   'autoRelease',
+  'generateVulnerabilityIssues',
+  'autoMerge',
   'jiraTechnical',
   'distributionExplicit',
   'distributionExternal',

@@ -28,6 +28,7 @@ import { SolutionTab } from '../components/editor/SolutionTab'
 import { HeaderLabelsEditor } from '../components/editor/HeaderLabelsEditor'
 import { MiscTab, MISC_TAB_FIELDS } from '../components/editor/MiscTab'
 import { ReleaseProcessTab } from '../components/editor/ReleaseProcessTab'
+import { VulnerabilityAutomationTab } from '../components/editor/VulnerabilityAutomationTab'
 import { ProducedArtifactsSection } from '../components/editor/ProducedArtifactsSection'
 import { buildUpdateRequest } from '../lib/component/buildUpdateRequest'
 import { renameKeyCharsetError } from '../lib/component/createFormModel'
@@ -127,6 +128,8 @@ function mapComponentToForm(component: ComponentDetail): GeneralFormValues {
     archived: component.archived,
     testComponent: component.testComponent ?? false,
     autoRelease: component.autoRelease ?? false,
+    generateVulnerabilityIssues: component.generateVulnerabilityIssues ?? false,
+    autoMerge: component.autoMerge ?? false,
     parentComponentName: component.parentComponentName ?? '',
     canBeParent: component.canBeParent ?? false,
     releaseManager: component.releaseManager ?? [],
@@ -152,6 +155,7 @@ function sectionForField(field: string): string | null {
   if ((GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'general'
   if ((MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'misc'
   if (field === 'autoRelease') return 'release-process'
+  if (field === 'autoMerge' || field === 'generateVulnerabilityIssues') return 'vulnerabilities'
   // VCS checkout layout is edited on the VCS tab — the Build Working Directory too, not on the Build tab —
   // for the base row and for a per-range row (`fieldOverrides[<j>].…`).
   if (/^(fieldOverrides\[\d+\]\.)?(buildWorkingDirectory$|vcsEntries\[)/.test(field)) return 'vcs'
@@ -284,6 +288,7 @@ function ComponentDetailEditor() {
   const { entry: copyrightFc } = useFieldConfigEntry('component.copyright')
   const { entry: canBeParentFc } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseFc } = useFieldConfigEntry('component.autoRelease')
+  const { entry: autoMergeFc } = useFieldConfigEntry('component.autoMerge')
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -325,6 +330,8 @@ function ComponentDetailEditor() {
       archived: false,
       testComponent: false,
       autoRelease: false,
+      generateVulnerabilityIssues: false,
+      autoMerge: false,
       parentComponentName: '',
       canBeParent: false,
       releaseManager: [],
@@ -443,7 +450,12 @@ function ComponentDetailEditor() {
           autoReleaseFc.visibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoRelease', user) ? 'editable' : 'readonly',
+        autoMerge:
+          autoMergeFc.visibility === 'hidden'
+            ? 'hidden'
+            : isFieldEditableFor(fieldConfigData, 'component.autoMerge', user) ? 'editable' : 'readonly',
       },
+      external: distributionSection.state.external,
       dirtyFields: {
         // "Interacted" (dirty OR touched): GeneralTab hydrates with reset, so the server value is
         // RHF's default and a real change reads as dirty; the touched branch is a safety net for
@@ -452,6 +464,11 @@ function ComponentDetailEditor() {
         solution: form.formState.dirtyFields.solution === true || form.formState.touchedFields.solution === true,
         autoRelease:
           form.formState.dirtyFields.autoRelease === true || form.formState.touchedFields.autoRelease === true,
+        generateVulnerabilityIssues:
+          form.formState.dirtyFields.generateVulnerabilityIssues === true ||
+          form.formState.touchedFields.generateVulnerabilityIssues === true,
+        autoMerge:
+          form.formState.dirtyFields.autoMerge === true || form.formState.touchedFields.autoMerge === true,
         // `systems` is a multi-value array field — same dirty shape as labels
         // (isFieldDirty handles RHF's collapsed-boolean-or-array form; the
         // second branch keeps the clear-all case value-compare can't see).
@@ -766,7 +783,8 @@ function ComponentDetailEditor() {
         let switchTo: string | null = null
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
-          const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease'
+          const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease' ||
+            field === 'autoMerge' || field === 'generateVulnerabilityIssues'
           // `labels` is a page-level RHF field edited in the always-visible
           // header (not a tab), so it isn't in GENERAL_TAB_FIELDS. Map its 400
           // to form.setError anyway → HeaderLabelsEditor shows it inline instead
@@ -1205,6 +1223,7 @@ function ComponentDetailEditor() {
                   { value: 'vcs', label: 'VCS', count: vcsCount },
                   { value: 'jira', label: 'Jira', count: br?.jira ? 1 : 0 },
                   ...(autoReleaseFc.visibility !== 'hidden' ? [{ value: 'release-process', label: 'Release Process' }] : []),
+                  { value: 'vulnerabilities', label: 'Vulnerabilities' },
                   { value: 'escrow', label: 'Escrow', count: br?.escrow ? 1 : 0 },
                   { value: 'documentation', label: 'Documentation', count: docsCount },
                 ],
@@ -1338,6 +1357,12 @@ function ComponentDetailEditor() {
             <TabsContent value="release-process">
               <EditSurface canEdit={canEdit} label="Release Process">
                 <ReleaseProcessTab form={form} />
+              </EditSurface>
+            </TabsContent>
+
+            <TabsContent value="vulnerabilities">
+              <EditSurface canEdit={canEdit} label="Vulnerabilities">
+                <VulnerabilityAutomationTab form={form} external={distributionSection.state.external} />
               </EditSurface>
             </TabsContent>
 

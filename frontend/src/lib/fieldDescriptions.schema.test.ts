@@ -38,6 +38,7 @@ const KEY_TO_SCHEMA = {
   'component.parentComponentName': ['ComponentDetailResponse', 'parentComponentName'],
   'component.canBeParent': ['ComponentDetailResponse', 'canBeParent'],
   'component.autoRelease': ['ComponentDetailResponse', 'autoRelease'],
+  'component.autoMerge': ['ComponentDetailResponse', 'autoMerge'],
   // UI "Group Key" documents aggregator-group membership; the backing field is group.groupKey.
   'component.groupId': ['ComponentGroupResponse', 'groupKey'],
   'component.solution': ['ComponentDetailResponse', 'solution'],

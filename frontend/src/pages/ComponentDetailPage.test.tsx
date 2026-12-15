@@ -99,6 +99,9 @@ vi.mock('../components/editor/MiscTab', async () => {
 vi.mock('../components/editor/ReleaseProcessTab', () => ({
   ReleaseProcessTab: () => React.createElement('div', { 'data-testid': 'release-process-tab' }),
 }))
+vi.mock('../components/editor/VulnerabilityAutomationTab', () => ({
+  VulnerabilityAutomationTab: () => React.createElement('div', { 'data-testid': 'vulnerability-automation-tab' }),
+}))
 vi.mock('../components/editor/BuildTab', () => ({
   BuildTab: ({ conflictError }: { conflictError?: string | null }) =>
     React.createElement('div', { 'data-testid': 'build-tab', 'data-conflict-error': conflictError ?? '' }),
@@ -930,6 +933,7 @@ describe('ComponentDetailPage — sidebar nav order', () => {
       'VCS',
       'Jira',
       'Release Process',
+      'Vulnerabilities',
       'Escrow',
       'Documentation',
       'Distribution',
@@ -970,6 +974,16 @@ describe('ComponentDetailPage — sidebar nav order', () => {
     }))
     renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS']))
     expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /release process/i })).toBeNull()
+  })
+
+  it('always shows the Vulnerabilities tab, even with autoMerge hidden by field-config', () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: { visibility: path === 'component.autoMerge' ? ('hidden' as const) : ('editable' as const), required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS']))
+    expect(within(screen.getByRole('tablist')).getByRole('tab', { name: /vulnerabilities/i })).toBeDefined()
   })
 
   it('appends the admin-only Validations section (TeamCity, Unregistered Release) at the end for an admin', () => {
@@ -1968,6 +1982,33 @@ describe('ComponentDetailPage — cross-tab 400 + displayName clear', () => {
 
     await waitFor(() => expect(screen.getByTestId('release-process-tab')).toBeDefined())
   })
+
+  it.each(['autoMerge', 'generateVulnerabilityIssues'])(
+    'auto-switches to the Vulnerabilities tab when a 400 maps to %s',
+    async (field) => {
+      vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+        useEffect(() => {
+          form.setValue('systems', component.systems ?? [])
+          form.setValue('displayName', component.displayName ?? '')
+        }, [component, form])
+        return React.createElement(
+          'button',
+          { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+          'edit',
+        )
+      })
+      const mutateAsync = vi.fn(() =>
+        Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: `${field}: not editable` }))),
+      )
+      const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+      renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+      fireEvent.click(screen.getByTestId('edit'))
+      await clickSaveAndConfirm()
+
+      await waitFor(() => expect(screen.getByTestId('vulnerability-automation-tab')).toBeDefined())
+    },
+  )
 
   it('auto-switches to the Documentation tab when a 400 maps to a docs field', async () => {
     vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {

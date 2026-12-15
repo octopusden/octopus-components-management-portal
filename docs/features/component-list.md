@@ -42,6 +42,8 @@ Values never add controls to the bar: every value shows as a removable chip unde
 | **Parent component** | `?parentComponentName=…` | text | parent-join eq on key |
 | **Can be parent** | `?canBeParent=true\|false` | tri-state | scalar eq |
 | **Auto release** | `?autoRelease=true\|false` | tri-state | scalar eq |
+| **Generate vulnerability issues** | `?generateVulnerabilityIssues=true\|false` | tri-state | scalar eq |
+| **Automatic merge** | `?autoMerge=true\|false` | tri-state | scalar eq |
 | **Group key** | `?groupKey=…` | text | group-join eq on `groupKey` |
 | **Release manager** | `?releaseManager=…` (CSV, OR semantics) | `MultiSelectFilter` populated from `GET /components/meta/release-managers` via [`useReleaseManagers`](../../frontend/src/hooks/useReleaseManagers.ts) | child-collection join + `IN (...)` on `component_release_managers.username` |
 | **Security champion** | `?securityChampion=…` (CSV, OR semantics) | `MultiSelectFilter` populated from `GET /components/meta/security-champions` via [`useSecurityChampions`](../../frontend/src/hooks/useSecurityChampions.ts) | same, against `component_security_champions` |

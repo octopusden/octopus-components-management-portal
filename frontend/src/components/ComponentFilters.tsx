@@ -453,6 +453,8 @@ export function ComponentFilters({
   const { entry: parentEntry } = useFieldConfigEntry('component.parentComponentName')
   const { entry: canBeParentEntry } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseEntry } = useFieldConfigEntry('component.autoRelease')
+  const { entry: autoMergeEntry } = useFieldConfigEntry('component.autoMerge')
+  const { entry: generateVulnerabilityIssuesEntry } = useFieldConfigEntry('component.generateVulnerabilityIssues')
   const { entry: groupKeyEntry } = useFieldConfigEntry('component.groupKey')
   const { entry: releaseManagerEntry } = useFieldConfigEntry('component.releaseManager')
   const { entry: securityChampionEntry } = useFieldConfigEntry('component.securityChampion')
@@ -503,7 +505,7 @@ export function ComponentFilters({
     />
   )
 
-  const tri = (key: 'solution' | 'autoRelease' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
+  const tri = (key: 'solution' | 'autoRelease' | 'generateVulnerabilityIssues' | 'autoMerge' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
     <TriStateFilter label={label} value={filter[key]} onChange={(v) => onFilterChange({ ...filter, [key]: v })} />
   )
 
@@ -605,6 +607,18 @@ export function ComponentFilters({
       active: filter.autoRelease !== undefined, cleared: { autoRelease: undefined },
       control: tri('autoRelease', 'Auto release'),
       editor: tri('autoRelease', 'Auto release'),
+    },
+    {
+      id: 'generateVulnerabilityIssues', label: 'Generate vulnerability issues', group: 'Structure', place: place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry),
+      active: filter.generateVulnerabilityIssues !== undefined, cleared: { generateVulnerabilityIssues: undefined },
+      control: tri('generateVulnerabilityIssues', 'Generate vulnerability issues'),
+      editor: tri('generateVulnerabilityIssues', 'Generate vulnerability issues'),
+    },
+    {
+      id: 'autoMerge', label: 'Automatic merge', group: 'Structure', place: place('component.autoMerge', autoMergeEntry),
+      active: filter.autoMerge !== undefined, cleared: { autoMerge: undefined },
+      control: tri('autoMerge', 'Automatic merge'),
+      editor: tri('autoMerge', 'Automatic merge'),
     },
     {
       id: 'javaVersion', label: 'Java version', group: 'Build & VCS', place: place('build.javaVersion', javaVersionEntry),

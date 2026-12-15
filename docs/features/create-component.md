@@ -101,6 +101,7 @@ rule is [`component-key-format`](../../openspec/specs/component-key-format/spec.
   hidden removes the field and sends none.
 - A clone starts with the source's labels, and with its build tasks when the user may edit them.
 - **Auto release** is never copied by a clone: it is off on every new component.
+- **Automatic merge** is off on every new component. **Generate Vulnerability Issues** is off for an internal component and is not sent for an external one (always on there).
 
 
 ## Systems at create

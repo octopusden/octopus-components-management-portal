@@ -45,6 +45,8 @@ const FIELD_LABELS: Record<string, string> = {
   archived: 'Archived',
   testComponent: 'Test component',
   autoRelease: 'Auto release',
+  generateVulnerabilityIssues: 'Generate Vulnerability Issues',
+  autoMerge: 'Automatic merge of no-impact fixes',
   parentComponentName: 'Parent Component',
   canBeParent: 'Can be a parent',
   releaseManager: 'Release Managers',
@@ -69,6 +71,8 @@ function priorValueFor(component: ComponentDetail, key: string): unknown {
     case 'archived': return component.archived
     case 'testComponent': return component.testComponent ?? false
     case 'autoRelease': return component.autoRelease ?? false
+    case 'generateVulnerabilityIssues': return component.generateVulnerabilityIssues ?? false
+    case 'autoMerge': return component.autoMerge ?? false
     case 'parentComponentName': return component.parentComponentName
     case 'canBeParent': return component.canBeParent ?? false
     case 'releaseManager': return component.releaseManager ?? []

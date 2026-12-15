@@ -44,6 +44,8 @@ function makeValues(overrides: Partial<GeneralFormValues> = {}): GeneralFormValu
     parentComponentName: '',
     canBeParent: false,
     autoRelease: false,
+    generateVulnerabilityIssues: false,
+    autoMerge: false,
     releaseManager: [],
     securityChampion: [],
     copyright: '',
@@ -64,6 +66,7 @@ const EDITABLE: FieldVisibilities = {
   copyright: 'editable',
   canBeParent: 'editable',
   autoRelease: 'editable',
+  autoMerge: 'editable',
   labels: 'editable',
   solution: 'editable',
 }
@@ -848,4 +851,58 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       expect(req.clearGroup).toBe(false)
     })
   }
+})
+
+describe('buildUpdateRequest — generateVulnerabilityIssues + autoMerge', () => {
+  const run = (
+    opts: {
+      compGen?: boolean
+      formGen?: boolean
+      compAuto?: boolean
+      formAuto?: boolean
+      external?: boolean
+      autoVis?: FieldVisibilities['autoMerge']
+      dirty?: DirtyFlags
+    } = {},
+  ) =>
+    buildUpdateRequest({
+      component: makeComponent({
+        generateVulnerabilityIssues: opts.compGen ?? false,
+        autoMerge: opts.compAuto ?? false,
+      }),
+      values: makeValues({
+        generateVulnerabilityIssues: opts.formGen ?? false,
+        autoMerge: opts.formAuto ?? false,
+      }),
+      visibilities: { ...EDITABLE, autoMerge: opts.autoVis ?? 'editable' },
+      dirtyFields: opts.dirty ?? { generateVulnerabilityIssues: true, autoMerge: true },
+      external: opts.external ?? false,
+    })
+
+  it('external component: never sends generateVulnerabilityIssues false', () => {
+    // The form still holds false (internal before this edit); the wire must not carry it.
+    expect(run({ compGen: true, formGen: false, external: true }).generateVulnerabilityIssues).toBeUndefined()
+    expect(run({ compGen: false, formGen: false, external: true }).generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('internal component: toggled on is sent as true, toggled off as false', () => {
+    expect(run({ compGen: false, formGen: true }).generateVulnerabilityIssues).toBe(true)
+    expect(run({ compGen: true, formGen: false }).generateVulnerabilityIssues).toBe(false)
+  })
+
+  it('internal component: an unchanged or untouched value is omitted', () => {
+    expect(run({ compGen: true, formGen: true }).generateVulnerabilityIssues).toBeUndefined()
+    expect(run({ compGen: true, formGen: false, dirty: { autoMerge: true } }).generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('autoMerge: toggled on and off are sent, unchanged is omitted', () => {
+    expect(run({ compAuto: false, formAuto: true }).autoMerge).toBe(true)
+    expect(run({ compAuto: true, formAuto: false }).autoMerge).toBe(false)
+    expect(run({ compAuto: true, formAuto: true }).autoMerge).toBeUndefined()
+  })
+
+  it('autoMerge: hidden or readonly never reaches the wire', () => {
+    expect(run({ compAuto: false, formAuto: true, autoVis: 'hidden' }).autoMerge).toBeUndefined()
+    expect(run({ compAuto: false, formAuto: true, autoVis: 'readonly' }).autoMerge).toBeUndefined()
+  })
 })
