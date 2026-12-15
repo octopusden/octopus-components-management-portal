@@ -99,6 +99,7 @@ describe('useComponentAsCode', () => {
 
     rerender({ mode: 'full' })
     expect(result.current.data).toBe('full')
+    await waitFor(() => expect(mockApi.getText).toHaveBeenCalledTimes(3))
   })
 
   it('switching back after a save never shows the text from before it', async () => {
