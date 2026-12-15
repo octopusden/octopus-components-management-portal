@@ -79,7 +79,7 @@ import { selectBaseRow } from '../lib/api/baseRow'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { hasPermission, PERMISSIONS } from '../lib/auth'
 import { useAdminMode } from '../lib/adminModeStore'
-import { useFieldConfigEntry, isFieldEditableFor, useOptInFieldVisibility } from '../hooks/useFieldConfig'
+import { useFieldConfigEntry, isFieldEditableFor, useOptInFieldVisibility, type FieldVisibility } from '../hooks/useFieldConfig'
 import { useFieldConfig } from '../hooks/useAdminConfig'
 import { parseServerFieldErrors } from '../lib/serverErrors'
 import { usePortalLinks, usePortalConfig } from '../hooks/useInfo'
@@ -296,6 +296,11 @@ function ComponentDetailEditor() {
   // The Vulnerabilities tab exists while at least one of its fields is visible.
   const vulnerabilityTabVisible =
     generateVisibility !== 'hidden' || autoMergeVisibility !== 'hidden' || autoReleaseNoImpactVisibility !== 'hidden'
+  // Per field: a 400 on a vulnerability field routes to the tab only while that field is visible.
+  const vulnerabilityFieldVisibility = (field: string): FieldVisibility =>
+    field === 'autoMerge' ? autoMergeVisibility
+      : field === 'autoReleaseNoImpact' ? autoReleaseNoImpactVisibility
+        : generateVisibility
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -437,16 +442,25 @@ function ComponentDetailEditor() {
   const supportedVersionsSection = useSupportedVersionsSection(shell.id)
 
   // ── General/Misc slice (RHF touched-not-dirty gate, preserved verbatim) ──
-  // Every On -> Off transition of Classification External resets the opt-in to Off (dirty), so the
-  // user sees it and can turn it on again; the save then sends it (buildUpdateRequest sends it when
-  // the form value changed). Turning External back ON keeps the opt-in out of the request.
+  // A component external at load reads its opt-in as On (external). Turning its External switch OFF
+  // resets the opt-in to Off (dirty), so the user sees it and can turn it on again. A component
+  // internal at load keeps its stored opt-in through an On -> Off round trip: nothing changes, so
+  // nothing is sent for it.
   function setExternalWithOptIn(v: boolean) {
     const wasExternal = distributionSection.state.external
     distributionSection.setExternal(v)
-    if (wasExternal && !v) {
+    if (wasExternal && !v && (component?.distributionExternal ?? false)) {
       form.setValue('generateVulnerabilityIssues', false, { shouldDirty: true, shouldTouch: true })
     }
   }
+
+  // A field's state for this user, given its opt-in field-config visibility: hidden, or editable /
+  // readonly by the user's rights (isFieldEditableFor).
+  const optInVisibility = (visibility: FieldVisibility, path: string): FieldVisibility =>
+    visibility === 'hidden' ? 'hidden' : isFieldEditableFor(fieldConfigData, path, user) ? 'editable' : 'readonly'
+  // "Interacted" for a form field: dirty OR touched (buildUpdateRequest value-compares what counts).
+  const interacted = (name: keyof GeneralFormValues): boolean =>
+    form.formState.dirtyFields[name] === true || form.formState.touchedFields[name] === true
 
   function buildPatchRequest() {
     if (!component) return null
@@ -469,18 +483,9 @@ function ComponentDetailEditor() {
           autoReleaseFc.visibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoRelease', user) ? 'editable' : 'readonly',
-        autoMerge:
-          autoMergeVisibility === 'hidden'
-            ? 'hidden'
-            : isFieldEditableFor(fieldConfigData, 'component.autoMerge', user) ? 'editable' : 'readonly',
-        autoReleaseNoImpact:
-          autoReleaseNoImpactVisibility === 'hidden'
-            ? 'hidden'
-            : isFieldEditableFor(fieldConfigData, 'component.autoReleaseNoImpact', user) ? 'editable' : 'readonly',
-        generateVulnerabilityIssues:
-          generateVisibility === 'hidden'
-            ? 'hidden'
-            : isFieldEditableFor(fieldConfigData, 'component.generateVulnerabilityIssues', user) ? 'editable' : 'readonly',
+        autoMerge: optInVisibility(autoMergeVisibility, 'component.autoMerge'),
+        autoReleaseNoImpact: optInVisibility(autoReleaseNoImpactVisibility, 'component.autoReleaseNoImpact'),
+        generateVulnerabilityIssues: optInVisibility(generateVisibility, 'component.generateVulnerabilityIssues'),
       },
       external: distributionSection.state.external,
       dirtyFields: {
@@ -488,16 +493,15 @@ function ComponentDetailEditor() {
         // RHF's default and a real change reads as dirty; the touched branch is a safety net for
         // a clear back to the blank form default before hydration. buildUpdateRequest
         // value-compares, so an untouched switch still never sends a stale value.
-        solution: form.formState.dirtyFields.solution === true || form.formState.touchedFields.solution === true,
+        solution: interacted('solution'),
         autoRelease:
-          form.formState.dirtyFields.autoRelease === true || form.formState.touchedFields.autoRelease === true,
+          interacted('autoRelease'),
         generateVulnerabilityIssues:
-          form.formState.dirtyFields.generateVulnerabilityIssues === true ||
-          form.formState.touchedFields.generateVulnerabilityIssues === true,
+          interacted('generateVulnerabilityIssues'),
         autoMerge:
-          form.formState.dirtyFields.autoMerge === true || form.formState.touchedFields.autoMerge === true,
+          interacted('autoMerge'),
         autoReleaseNoImpact:
-          form.formState.dirtyFields.autoReleaseNoImpact === true || form.formState.touchedFields.autoReleaseNoImpact === true,
+          interacted('autoReleaseNoImpact'),
         // `systems` is a multi-value array field — same dirty shape as labels
         // (isFieldDirty handles RHF's collapsed-boolean-or-array form; the
         // second branch keeps the clear-all case value-compare can't see).
@@ -508,20 +512,16 @@ function ComponentDetailEditor() {
             ((component.systems?.length ?? 0) > 0) &&
             ((form.getValues('systems')?.length ?? 0) === 0)),
         displayName:
-          form.formState.dirtyFields.displayName === true ||
-          form.formState.touchedFields.displayName === true,
+          interacted('displayName'),
         // componentOwner / clientCode / copyright: pass "interacted" (dirty OR touched) like
         // displayName so buildUpdateRequest's value-compare catches a clear back to '' (RHF's
         // clear-to-default blind-spot) while a pristine/pre-hydration form omits the field.
         componentOwner:
-          form.formState.dirtyFields.componentOwner === true ||
-          form.formState.touchedFields.componentOwner === true,
+          interacted('componentOwner'),
         clientCode:
-          form.formState.dirtyFields.clientCode === true ||
-          form.formState.touchedFields.clientCode === true,
+          interacted('clientCode'),
         copyright:
-          form.formState.dirtyFields.copyright === true ||
-          form.formState.touchedFields.copyright === true,
+          interacted('copyright'),
         // Array fields: isFieldDirty handles RHF's collapsed-boolean OR per-element-array
         // dirtyFields shape (the shape flips to array once any component subscribes
         // formState.isDirty — see dirtyField.ts). The second branch keeps the clear-all
@@ -815,8 +815,9 @@ function ComponentDetailEditor() {
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
           const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues' || field === 'autoReleaseNoImpact'
+          const vulnerabilityFieldHidden = isVulnerabilityField && vulnerabilityFieldVisibility(field) === 'hidden'
           const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease' ||
-            (isVulnerabilityField && vulnerabilityTabVisible)
+            (isVulnerabilityField && !vulnerabilityFieldHidden)
           // `labels` is a page-level RHF field edited in the always-visible
           // header (not a tab), so it isn't in GENERAL_TAB_FIELDS. Map its 400
           // to form.setError anyway → HeaderLabelsEditor shows it inline instead
@@ -828,7 +829,7 @@ function ComponentDetailEditor() {
           }
           // First non-General offending field decides the section to switch to.
           if (switchTo === null && !(isGeneral && !isOtherTab)) {
-            const target = isVulnerabilityField && !vulnerabilityTabVisible ? null : sectionForField(field)
+            const target = vulnerabilityFieldHidden ? null : sectionForField(field)
             // Normally 'general' isn't a switch target (RHF general fields render
             // inline on the default tab). But section-state fields mapped to
             // General (the Classification Explicit/External toggles, which are NOT

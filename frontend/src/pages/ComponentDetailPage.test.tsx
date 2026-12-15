@@ -1000,7 +1000,7 @@ describe('ComponentDetailPage — sidebar nav order', () => {
     expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /release process/i })).toBeNull()
   })
 
-  it('always shows the Vulnerabilities tab, even with autoMerge hidden by field-config', () => {
+  it('shows the Vulnerabilities tab while generateVulnerabilityIssues is visible, even with autoMerge hidden', () => {
     mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
       entry: { visibility: path === 'component.autoMerge' ? ('hidden' as const) : ('editable' as const), required: false },
       isLoading: false,
@@ -1422,9 +1422,6 @@ describe('ComponentDetailPage — solution flag dirty-gate', () => {
   })
 })
 
-// A first load seeds the form with setValue (no reset), so the form default stays false.
-// Turning a seeded `true` switch off lands back on that default: RHF reports it touched
-// but not dirty, and the change must still reach the PATCH.
 // Classification External and the Vulnerabilities opt-in travel together: turning External on
 // keeps the opt-in out of the PATCH, turning it off always sends the opt-in (CRS turns the
 // stored value to the request's value when a component becomes internal).
@@ -1464,7 +1461,7 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
     expect(payload.generateVulnerabilityIssues).toBeUndefined()
   })
 
-  it('internal with the opt-in On: External on then off before saving still sends the opt-in false', async () => {
+  it('internal with the opt-in On: External on then off restores the stored value and sends nothing for it', async () => {
     stubClassification([
       { label: 'ext-on', run: (_f, c) => c.setExternal(true) },
       { label: 'ext-off', run: (_f, c) => c.setExternal(false) },
@@ -1476,10 +1473,9 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
     })
     fireEvent.click(screen.getByTestId('ext-on'))
     fireEvent.click(screen.getByTestId('ext-off'))
-    await clickSaveAndConfirm()
-    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
-    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
-    expect(payload.generateVulnerabilityIssues).toBe(false)
+    // No net change: nothing to save for the opt-in, so the save may not send it at all.
+    expect((screen.getByRole('button', { name: /save changes/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(updateMutateAsync).not.toHaveBeenCalled()
   })
 
   it('External OFF for a component external at load: PATCH carries the opt-in false', async () => {
@@ -1503,6 +1499,10 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
     expect(payload.generateVulnerabilityIssues).toBe(false)
   })
 })
+
+// A first load seeds the form with setValue (no reset), so the form default stays false.
+// Turning a seeded `true` switch off lands back on that default: RHF reports it touched
+// but not dirty, and the change must still reach the PATCH.
 
 // Owner requirement: nothing about CVELAB is visible while the vulnerability fields are not enabled.
 describe('ComponentDetailPage — CVELAB text follows the vulnerability field-config', () => {
@@ -2148,6 +2148,37 @@ describe('ComponentDetailPage — cross-tab 400 + displayName clear', () => {
       await waitFor(() => expect(screen.getByTestId('vulnerability-automation-tab')).toBeDefined())
     },
   )
+
+  it('a 400 on a hidden vulnerability field shows the toast, even while another vulnerability field is visible', async () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: { visibility: (path === 'component.autoMerge' ? 'hidden' : 'editable') as 'hidden' | 'editable', required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'button',
+        { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+        'edit',
+      )
+    })
+    const mutateAsync = vi.fn(() =>
+      Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: 'autoMerge: not allowed' }))),
+    )
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+    fireEvent.click(screen.getByTestId('edit'))
+    await clickSaveAndConfirm()
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledOnce())
+    expect((mockToast.mock.calls[0]?.[0] as { title?: string }).title).toBe('Save failed')
+    expect(screen.queryByTestId('vulnerability-automation-tab')).toBeNull()
+  })
 
   it('with the vulnerability fields all hidden (no tab), a 400 on generateVulnerabilityIssues shows the toast and never switches', async () => {
     mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
