@@ -286,12 +286,15 @@ describe('ComponentDetailPage — field overrides after an optimistic 409 (#280)
         return Promise.reject(new ApiError(409, 'conflict', JSON.stringify({ errorCode: 'OPTIMISTIC_LOCK', errorMessage: 'stale' })))
       })
       .mockImplementation(() => Promise.resolve())
+    client.setQueryData(['component-as-code', 'comp-1', null], 'text before the other save')
     renderPage(mutateAsync, client)
     await deleteSeededOverride()
 
     click(screen.getByRole('button', { name: /save changes/i }))
     click(await screen.findByRole('button', { name: /^confirm$/i }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    // An open As Code tab refetches too: its text predates what the other user saved.
+    await waitFor(() => expect(client.getQueryState(['component-as-code', 'comp-1', null])?.isInvalidated).toBe(true))
     await waitFor(() => expect(screen.getByRole('button', { name: /save changes/i })).toBeDefined())
 
     click(screen.getByRole('button', { name: /save changes/i }))

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
+import { useUpdateComponent, useUpdateSupportedVersions } from './useComponent'
 import { useComponentAsCode } from './useComponentAsCode'
 import { api, ApiError } from '../lib/api'
 
@@ -9,13 +10,13 @@ vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
   return {
     ...actual,
-    api: { getText: vi.fn() },
+    api: { getText: vi.fn(), patch: vi.fn(), put: vi.fn() },
   }
 })
 const mockApi = vi.mocked(api)
 
-function makeWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function makeWrapper(staleTime = 0) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } })
   return ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children)
 }
@@ -70,5 +71,36 @@ describe('useComponentAsCode', () => {
     )
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect((result.current.error as ApiError).status).toBe(404)
+  })
+
+  it('reopening the tab never shows the previous text', async () => {
+    const wrapper = makeWrapper(30_000)
+    mockApi.getText.mockResolvedValueOnce('one root').mockResolvedValueOnce('two roots')
+    const first = renderHook(() => useComponentAsCode('c1', { mode: 'full' }), { wrapper })
+    await waitFor(() => expect(first.result.current.data).toBe('one root'))
+    first.unmount()
+    await new Promise((r) => setTimeout(r, 20))
+
+    const second = renderHook(() => useComponentAsCode('c1', { mode: 'full' }), { wrapper })
+    expect(second.result.current.data).toBeUndefined()
+    await waitFor(() => expect(second.result.current.data).toBe('two roots'))
+  })
+
+  it.each([
+    ['component save', () => useUpdateComponent('c1').mutateAsync, {}],
+    ['supported-versions save', () => useUpdateSupportedVersions('c1').mutateAsync, {}],
+  ])('an open tab refetches after a %s', async (_name, useMutate, body) => {
+    mockApi.getText.mockResolvedValueOnce('one root').mockResolvedValueOnce('two roots')
+    mockApi.patch.mockResolvedValue({})
+    mockApi.put.mockResolvedValue({})
+    const { result } = renderHook(
+      () => ({ code: useComponentAsCode('c1', { mode: 'full' }), mutate: useMutate() }),
+      { wrapper: makeWrapper(30_000) },
+    )
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    await act(async () => {
+      await (result.current.mutate as (request: unknown) => Promise<unknown>)(body)
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
   })
 })
