@@ -130,10 +130,11 @@ describe('buildCreateRequest — vulnerability flags are never copied by a clone
   it('a clone source with both flags set: autoMerge is false and no opt-in key is sent', () => {
     const req = buildCreateRequest(
       makeForm({ distributionExternal: false }),
-      makeSource({ autoMerge: true, generateVulnerabilityIssues: true, distributionExternal: false }),
+      makeSource({ autoMerge: true, generateVulnerabilityIssues: true, autoReleaseNoImpact: true, distributionExternal: false }),
     )
     expect('autoMerge' in req).toBe(false)
     expect('generateVulnerabilityIssues' in req).toBe(false)
+    expect('autoReleaseNoImpact' in req).toBe(false)
   })
 })
 

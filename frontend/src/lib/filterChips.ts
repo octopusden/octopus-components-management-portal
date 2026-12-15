@@ -35,6 +35,7 @@ const FIELD_LABELS: Partial<Record<keyof ComponentFilter, string>> = {
   autoRelease: 'Auto release',
   generateVulnerabilityIssues: 'Generate Vulnerability Issues',
   autoMerge: 'Automatic merge of no-impact fixes',
+  autoReleaseNoImpact: 'Automatic release of no-impact fixes',
   jiraTechnical: 'Jira technical',
   distributionExplicit: 'Distribution explicit',
   distributionExternal: 'Distribution external',
@@ -73,6 +74,7 @@ const TRISTATE_KEYS = [
   'autoRelease',
   'generateVulnerabilityIssues',
   'autoMerge',
+  'autoReleaseNoImpact',
   'jiraTechnical',
   'distributionExplicit',
   'distributionExternal',
@@ -152,12 +154,13 @@ export function describeFilterChips(
  */
 export function withVisibleOptInFilters(
   filter: ComponentFilter,
-  visible: { generateVulnerabilityIssues: boolean; autoMerge: boolean },
+  visible: { generateVulnerabilityIssues: boolean; autoMerge: boolean; autoReleaseNoImpact: boolean },
 ): ComponentFilter {
-  const { generateVulnerabilityIssues, autoMerge, ...rest } = filter
+  const { generateVulnerabilityIssues, autoMerge, autoReleaseNoImpact, ...rest } = filter
   return {
     ...rest,
     ...(visible.generateVulnerabilityIssues && generateVulnerabilityIssues !== undefined ? { generateVulnerabilityIssues } : {}),
     ...(visible.autoMerge && autoMerge !== undefined ? { autoMerge } : {}),
+    ...(visible.autoReleaseNoImpact && autoReleaseNoImpact !== undefined ? { autoReleaseNoImpact } : {}),
   }
 }

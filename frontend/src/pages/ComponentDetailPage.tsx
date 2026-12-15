@@ -130,6 +130,7 @@ function mapComponentToForm(component: ComponentDetail): GeneralFormValues {
     autoRelease: component.autoRelease ?? false,
     generateVulnerabilityIssues: component.generateVulnerabilityIssues ?? false,
     autoMerge: component.autoMerge ?? false,
+    autoReleaseNoImpact: component.autoReleaseNoImpact ?? false,
     parentComponentName: component.parentComponentName ?? '',
     canBeParent: component.canBeParent ?? false,
     releaseManager: component.releaseManager ?? [],
@@ -155,7 +156,7 @@ function sectionForField(field: string): string | null {
   if ((GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'general'
   if ((MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'misc'
   if (field === 'autoRelease') return 'release-process'
-  if (field === 'autoMerge' || field === 'generateVulnerabilityIssues') return 'vulnerabilities'
+  if (field === 'autoMerge' || field === 'generateVulnerabilityIssues' || field === 'autoReleaseNoImpact') return 'vulnerabilities'
   // VCS checkout layout is edited on the VCS tab — the Build Working Directory too, not on the Build tab —
   // for the base row and for a per-range row (`fieldOverrides[<j>].…`).
   if (/^(fieldOverrides\[\d+\]\.)?(buildWorkingDirectory$|vcsEntries\[)/.test(field)) return 'vcs'
@@ -291,8 +292,10 @@ function ComponentDetailEditor() {
   // Opt-in fields: hidden while field-config loads, fails, or does not name them (older CRS).
   const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
   const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
+  const autoReleaseNoImpactVisibility = useOptInFieldVisibility('component.autoReleaseNoImpact')
   // The Vulnerabilities tab exists while at least one of its fields is visible.
-  const vulnerabilityTabVisible = generateVisibility !== 'hidden' || autoMergeVisibility !== 'hidden'
+  const vulnerabilityTabVisible =
+    generateVisibility !== 'hidden' || autoMergeVisibility !== 'hidden' || autoReleaseNoImpactVisibility !== 'hidden'
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -336,6 +339,7 @@ function ComponentDetailEditor() {
       autoRelease: false,
       generateVulnerabilityIssues: false,
       autoMerge: false,
+      autoReleaseNoImpact: false,
       parentComponentName: '',
       canBeParent: false,
       releaseManager: [],
@@ -469,6 +473,10 @@ function ComponentDetailEditor() {
           autoMergeVisibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoMerge', user) ? 'editable' : 'readonly',
+        autoReleaseNoImpact:
+          autoReleaseNoImpactVisibility === 'hidden'
+            ? 'hidden'
+            : isFieldEditableFor(fieldConfigData, 'component.autoReleaseNoImpact', user) ? 'editable' : 'readonly',
         generateVulnerabilityIssues:
           generateVisibility === 'hidden'
             ? 'hidden'
@@ -488,6 +496,8 @@ function ComponentDetailEditor() {
           form.formState.touchedFields.generateVulnerabilityIssues === true,
         autoMerge:
           form.formState.dirtyFields.autoMerge === true || form.formState.touchedFields.autoMerge === true,
+        autoReleaseNoImpact:
+          form.formState.dirtyFields.autoReleaseNoImpact === true || form.formState.touchedFields.autoReleaseNoImpact === true,
         // `systems` is a multi-value array field — same dirty shape as labels
         // (isFieldDirty handles RHF's collapsed-boolean-or-array form; the
         // second branch keeps the clear-all case value-compare can't see).
@@ -804,7 +814,7 @@ function ComponentDetailEditor() {
         // no inline slot and no tab to switch to, so they fall through to the toast.
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
-          const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues'
+          const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues' || field === 'autoReleaseNoImpact'
           const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease' ||
             (isVulnerabilityField && vulnerabilityTabVisible)
           // `labels` is a page-level RHF field edited in the always-visible

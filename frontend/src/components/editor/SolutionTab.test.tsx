@@ -15,7 +15,7 @@ function defaults(over: Partial<GeneralFormValues> = {}): GeneralFormValues {
   return {
     name: '', displayName: '', componentOwner: '', productType: '', systems: [],
     clientCode: '', solution: false, archived: false, testComponent: false, parentComponentName: '',
-    canBeParent: false, autoRelease: false, generateVulnerabilityIssues: false, autoMerge: false, releaseManager: [], securityChampion: [], copyright: '',
+    canBeParent: false, autoRelease: false, generateVulnerabilityIssues: false, autoMerge: false, autoReleaseNoImpact: false, releaseManager: [], securityChampion: [], copyright: '',
     labels: [], docs: [], artifactIds: [], ...over,
   }
 }

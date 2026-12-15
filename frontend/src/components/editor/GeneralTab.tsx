@@ -97,6 +97,7 @@ export interface GeneralFormValues {
   // Vulnerability automation (CRS SYS-120/SYS-119). Value-compared on save; see VulnerabilityAutomationTab.
   generateVulnerabilityIssues: boolean
   autoMerge: boolean
+  autoReleaseNoImpact: boolean
   parentComponentName: string
   // canBeParent — editable Switch: whether this component may be picked as another
   // component's parent. A canBeParent component may not itself have a parent (single
@@ -276,6 +277,7 @@ export function GeneralTab({ component, form, isNew = false, canEdit = true, onO
       autoRelease: component.autoRelease ?? false,
       generateVulnerabilityIssues: component.generateVulnerabilityIssues ?? false,
       autoMerge: component.autoMerge ?? false,
+      autoReleaseNoImpact: component.autoReleaseNoImpact ?? false,
       // parentComponentName / canBeParent render on the Misc tab but are hydrated HERE: General
       // is the default tab (always mounted on load), whereas Radix unmounts the inactive Misc
       // tab, so hydrating in MiscTab would leave these unset until the user opens Misc.

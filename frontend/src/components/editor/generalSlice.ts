@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<string, string> = {
   autoRelease: 'Auto release',
   generateVulnerabilityIssues: 'Generate Vulnerability Issues',
   autoMerge: 'Automatic merge of no-impact fixes',
+  autoReleaseNoImpact: 'Automatic release of no-impact fixes',
   parentComponentName: 'Parent Component',
   canBeParent: 'Can be a parent',
   releaseManager: 'Release Managers',
@@ -76,6 +77,7 @@ function priorValueFor(component: ComponentDetail, key: string): unknown {
     case 'generateVulnerabilityIssues':
       return component.distributionExternal ? 'On (external)' : (component.generateVulnerabilityIssues ?? false)
     case 'autoMerge': return component.autoMerge ?? false
+    case 'autoReleaseNoImpact': return component.autoReleaseNoImpact ?? false
     case 'parentComponentName': return component.parentComponentName
     case 'canBeParent': return component.canBeParent ?? false
     case 'releaseManager': return component.releaseManager ?? []

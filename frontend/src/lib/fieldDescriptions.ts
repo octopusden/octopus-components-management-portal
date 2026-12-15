@@ -28,7 +28,7 @@ export const fieldDescriptions: Record<string, string> = {
   'component.generateVulnerabilityIssues':
     'Public Vulnerability issues are generated for this internal component when on. Always on for an external component.',
   'component.autoMerge':
-    'Automation may merge a dependency-fix PR whose analysis finds no impact once every check passes. Releases follow Auto release (Release Process).',
+    'Automation may merge a dependency-fix PR whose analysis finds no impact once every check passes.',
   'component.solution':
     'Marks the component as a solution rather than a regular component or module. Downstream automation (release notes, distribution display rules) applies solution-specific workflows to flagged components.',
   'component.componentOwner':

@@ -9,11 +9,20 @@ describe('describeFilterChips — vulnerability automation filters', () => {
   })
 })
 
+describe('describeFilterChips — automatic release of no-impact fixes', () => {
+  it('labels the chip with the full name', () => {
+    expect(describeFilterChips({ autoReleaseNoImpact: false }, null).map((c) => c.label)).toContainEqual(
+      'Automatic release of no-impact fixes: No',
+    )
+  })
+})
+
 describe('withVisibleOptInFilters — a hidden opt-in filter never applies', () => {
   const filter: ComponentFilter = { generateVulnerabilityIssues: true, autoMerge: false, search: 'x' }
 
   it('drops a hidden field from the filter, so no query param and no chip', () => {
-    const visible = withVisibleOptInFilters(filter, { generateVulnerabilityIssues: false, autoMerge: true })
+    const visible = withVisibleOptInFilters({ ...filter, autoReleaseNoImpact: true }, { generateVulnerabilityIssues: false, autoMerge: true, autoReleaseNoImpact: false })
+    expect(visible).not.toHaveProperty('autoReleaseNoImpact')
     expect(visible).not.toHaveProperty('generateVulnerabilityIssues')
     expect(visible.autoMerge).toBe(false)
     expect(visible.search).toBe('x')
@@ -21,6 +30,6 @@ describe('withVisibleOptInFilters — a hidden opt-in filter never applies', () 
   })
 
   it('keeps a visible field', () => {
-    expect(withVisibleOptInFilters(filter, { generateVulnerabilityIssues: true, autoMerge: true })).toEqual(filter)
+    expect(withVisibleOptInFilters(filter, { generateVulnerabilityIssues: true, autoMerge: true, autoReleaseNoImpact: true })).toEqual(filter)
   })
 })

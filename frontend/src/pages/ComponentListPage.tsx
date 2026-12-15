@@ -77,11 +77,12 @@ export function ComponentListPage() {
   const optIn = {
     generateVulnerabilityIssues: useOptInFieldVisibility('component.generateVulnerabilityIssues') !== 'hidden',
     autoMerge: useOptInFieldVisibility('component.autoMerge') !== 'hidden',
+    autoReleaseNoImpact: useOptInFieldVisibility('component.autoReleaseNoImpact') !== 'hidden',
   }
   const filter = useMemo(
     () => withVisibleOptInFilters(urlFilter, optIn),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its two booleans are the inputs
-    [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge],
+    [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge, optIn.autoReleaseNoImpact],
   )
   const navigate = useNavigate()
   const [page, setPage] = useState(0)

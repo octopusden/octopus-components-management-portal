@@ -460,6 +460,8 @@ export function ComponentFilters({
   // Opt-in fields: no filter while the field is hidden, loading, failed, or not named by field-config.
   const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
   const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
+  const autoReleaseNoImpactVisibility = useOptInFieldVisibility('component.autoReleaseNoImpact')
+  const { entry: autoReleaseNoImpactEntry } = useFieldConfigEntry('component.autoReleaseNoImpact')
   const { entry: groupKeyEntry } = useFieldConfigEntry('component.groupKey')
   const { entry: releaseManagerEntry } = useFieldConfigEntry('component.releaseManager')
   const { entry: securityChampionEntry } = useFieldConfigEntry('component.securityChampion')
@@ -513,7 +515,7 @@ export function ComponentFilters({
     />
   )
 
-  const tri = (key: 'solution' | 'autoRelease' | 'generateVulnerabilityIssues' | 'autoMerge' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
+  const tri = (key: 'solution' | 'autoRelease' | 'generateVulnerabilityIssues' | 'autoMerge' | 'autoReleaseNoImpact' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
     <TriStateFilter label={label} value={filter[key]} onChange={(v) => onFilterChange({ ...filter, [key]: v })} />
   )
 
@@ -627,6 +629,12 @@ export function ComponentFilters({
       active: filter.autoMerge !== undefined, cleared: { autoMerge: undefined },
       control: tri('autoMerge', 'Automatic merge of no-impact fixes'),
       editor: tri('autoMerge', 'Automatic merge of no-impact fixes'),
+    },
+    {
+      id: 'autoReleaseNoImpact', label: 'Automatic release of no-impact fixes', group: 'Structure', place: hiddenPlace(autoReleaseNoImpactVisibility, place('component.autoReleaseNoImpact', autoReleaseNoImpactEntry)),
+      active: filter.autoReleaseNoImpact !== undefined, cleared: { autoReleaseNoImpact: undefined },
+      control: tri('autoReleaseNoImpact', 'Automatic release of no-impact fixes'),
+      editor: tri('autoReleaseNoImpact', 'Automatic release of no-impact fixes'),
     },
     {
       id: 'javaVersion', label: 'Java version', group: 'Build & VCS', place: place('build.javaVersion', javaVersionEntry),

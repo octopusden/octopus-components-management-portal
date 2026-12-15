@@ -1514,7 +1514,7 @@ describe('ComponentDetailPage — CVELAB text follows the vulnerability field-co
     realVulnerabilityTab.enabled = true
     mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
       entry: {
-        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues'
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues' || path === 'component.autoReleaseNoImpact'
           ? 'hidden'
           : 'editable') as 'hidden' | 'editable',
         required: false,
@@ -2149,10 +2149,10 @@ describe('ComponentDetailPage — cross-tab 400 + displayName clear', () => {
     },
   )
 
-  it('with both vulnerability fields hidden (no tab), a 400 on generateVulnerabilityIssues shows the toast and never switches', async () => {
+  it('with the vulnerability fields all hidden (no tab), a 400 on generateVulnerabilityIssues shows the toast and never switches', async () => {
     mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
       entry: {
-        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues'
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues' || path === 'component.autoReleaseNoImpact'
           ? 'hidden'
           : 'editable') as 'hidden' | 'editable',
         required: false,

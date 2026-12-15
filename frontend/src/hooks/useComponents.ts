@@ -51,6 +51,7 @@ export function useComponents({ filter, page = 0, size = 20, sort = 'componentKe
   if (filter?.autoRelease !== undefined) params.set('autoRelease', String(filter.autoRelease))
   if (filter?.generateVulnerabilityIssues !== undefined) params.set('generateVulnerabilityIssues', String(filter.generateVulnerabilityIssues))
   if (filter?.autoMerge !== undefined) params.set('autoMerge', String(filter.autoMerge))
+  if (filter?.autoReleaseNoImpact !== undefined) params.set('autoReleaseNoImpact', String(filter.autoReleaseNoImpact))
   if (filter?.jiraProjectKey?.length) params.set('jiraProjectKey', filter.jiraProjectKey.join(','))
   if (filter?.jiraTechnical !== undefined) params.set('jiraTechnical', String(filter.jiraTechnical))
   if (filter?.vcsPath) params.set('vcsPath', filter.vcsPath)

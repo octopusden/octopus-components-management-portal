@@ -46,6 +46,7 @@ function makeValues(overrides: Partial<GeneralFormValues> = {}): GeneralFormValu
     autoRelease: false,
     generateVulnerabilityIssues: false,
     autoMerge: false,
+    autoReleaseNoImpact: false,
     releaseManager: [],
     securityChampion: [],
     copyright: '',
@@ -68,6 +69,7 @@ const EDITABLE: FieldVisibilities = {
   autoRelease: 'editable',
   autoMerge: 'editable',
   generateVulnerabilityIssues: 'editable',
+  autoReleaseNoImpact: 'editable',
   labels: 'editable',
   solution: 'editable',
 }
@@ -1007,5 +1009,28 @@ describe('buildUpdateRequest — leaving External (generateVulnerabilityIssues a
   it('leaving External while the opt-in is readonly or hidden: never sent', () => {
     expect(leave({ formGen: false, vis: 'readonly' }).generateVulnerabilityIssues).toBeUndefined()
     expect(leave({ formGen: false, vis: 'hidden' }).generateVulnerabilityIssues).toBeUndefined()
+  })
+})
+
+describe('buildUpdateRequest — autoReleaseNoImpact (same contract as autoMerge)', () => {
+  const run = (compVal: boolean, formVal: boolean, vis: FieldVisibilities['autoReleaseNoImpact'] = 'editable', dirty = true) =>
+    buildUpdateRequest({
+      component: makeComponent({ autoReleaseNoImpact: compVal }),
+      values: makeValues({ autoReleaseNoImpact: formVal }),
+      visibilities: { ...EDITABLE, autoReleaseNoImpact: vis },
+      dirtyFields: { autoReleaseNoImpact: dirty },
+      external: false,
+    })
+
+  it('toggled on is sent true, toggled off is sent false, unchanged is omitted', () => {
+    expect(run(false, true).autoReleaseNoImpact).toBe(true)
+    expect(run(true, false).autoReleaseNoImpact).toBe(false)
+    expect(run(true, true).autoReleaseNoImpact).toBeUndefined()
+  })
+
+  it('hidden or readonly never reaches the wire, and an untouched switch is not sent', () => {
+    expect(run(false, true, 'hidden').autoReleaseNoImpact).toBeUndefined()
+    expect(run(false, true, 'readonly').autoReleaseNoImpact).toBeUndefined()
+    expect(run(true, false, 'editable', false).autoReleaseNoImpact).toBeUndefined()
   })
 })

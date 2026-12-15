@@ -32,6 +32,8 @@ export interface FieldVisibilities {
   autoRelease: FieldVisibility
   // `autoMerge`: same contract as `autoRelease`.
   autoMerge: FieldVisibility
+  // `autoReleaseNoImpact`: the same contract as `autoMerge`.
+  autoReleaseNoImpact: FieldVisibility
   // `generateVulnerabilityIssues` has its own field-config entry (CRS): gates the opt-in the same way.
   generateVulnerabilityIssues: FieldVisibility
 }
@@ -54,6 +56,7 @@ export interface DirtyFlags {
   autoRelease?: boolean
   generateVulnerabilityIssues?: boolean
   autoMerge?: boolean
+  autoReleaseNoImpact?: boolean
   systems?: boolean
   // displayName is nullable + unique server-side. The page passes this as "interacted"
   // (dirty OR touched); buildUpdateRequest value-compares against the persisted value so a
@@ -250,11 +253,15 @@ function vulnerabilityAutomationPatch(
   visibilities: FieldVisibilities,
   dirtyFields: DirtyFlags,
   external: boolean,
-): Pick<ComponentUpdateRequest, 'generateVulnerabilityIssues' | 'autoMerge'> {
+): Pick<ComponentUpdateRequest, 'generateVulnerabilityIssues' | 'autoMerge' | 'autoReleaseNoImpact'> {
   const autoMergeChanged =
     dirtyFields.autoMerge === true &&
     (values.autoMerge ?? false) !== (component.autoMerge ?? false) &&
     visibilities.autoMerge === 'editable'
+  const autoReleaseNoImpactChanged =
+    dirtyFields.autoReleaseNoImpact === true &&
+    (values.autoReleaseNoImpact ?? false) !== (component.autoReleaseNoImpact ?? false) &&
+    visibilities.autoReleaseNoImpact === 'editable'
   const generateChanged =
     dirtyFields.generateVulnerabilityIssues === true &&
     (values.generateVulnerabilityIssues ?? false) !== (component.generateVulnerabilityIssues ?? false)
@@ -266,6 +273,7 @@ function vulnerabilityAutomationPatch(
         ? values.generateVulnerabilityIssues
         : undefined,
     autoMerge: autoMergeChanged ? values.autoMerge : undefined,
+    autoReleaseNoImpact: autoReleaseNoImpactChanged ? values.autoReleaseNoImpact : undefined,
   }
 }
 
