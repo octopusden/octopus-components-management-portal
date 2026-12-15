@@ -18,7 +18,9 @@ import { useSecurityChampions } from '../hooks/useSecurityChampions'
 import { useFieldOptions } from '../hooks/useFieldOptions'
 import {
   useFieldConfigEntry,
+  useOptInFieldVisibility,
   searchabilityFor,
+  type FieldVisibility,
   type Searchable,
   type FieldConfigEntry,
 } from '../hooks/useFieldConfig'
@@ -453,8 +455,11 @@ export function ComponentFilters({
   const { entry: parentEntry } = useFieldConfigEntry('component.parentComponentName')
   const { entry: canBeParentEntry } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseEntry } = useFieldConfigEntry('component.autoRelease')
-  const { entry: autoMergeEntry } = useFieldConfigEntry('component.autoMerge')
   const { entry: generateVulnerabilityIssuesEntry } = useFieldConfigEntry('component.generateVulnerabilityIssues')
+  const { entry: autoMergeEntry } = useFieldConfigEntry('component.autoMerge')
+  // Opt-in fields: no filter while the field is hidden, loading, failed, or not named by field-config.
+  const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
+  const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
   const { entry: groupKeyEntry } = useFieldConfigEntry('component.groupKey')
   const { entry: releaseManagerEntry } = useFieldConfigEntry('component.releaseManager')
   const { entry: securityChampionEntry } = useFieldConfigEntry('component.securityChampion')
@@ -469,8 +474,8 @@ export function ComponentFilters({
   const place = (path: string, entry: FieldConfigEntry): Searchable =>
     searchabilityFor(path, entry)
   // A field-config hidden field has no filter at all.
-  const hiddenPlace = (entry: FieldConfigEntry, p: Searchable): Searchable =>
-    entry.visibility === 'hidden' ? 'None' : p
+  const hiddenPlace = (visibility: FieldVisibility, p: Searchable): Searchable =>
+    visibility === 'hidden' ? 'None' : p
   const systemPlace = place('component.system', systemEntry)
   const buildSystemPlace = place('buildSystem', buildSystemEntry)
   const labelsPlace = place('component.labels', labelsFilterEntry)
@@ -612,16 +617,16 @@ export function ComponentFilters({
       editor: tri('autoRelease', 'Auto release'),
     },
     {
-      id: 'generateVulnerabilityIssues', label: 'Generate Vulnerability Issues', group: 'Structure', place: hiddenPlace(generateVulnerabilityIssuesEntry, place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry)),
+      id: 'generateVulnerabilityIssues', label: 'Generate Vulnerability Issues', group: 'Structure', place: hiddenPlace(generateVisibility, place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry)),
       active: filter.generateVulnerabilityIssues !== undefined, cleared: { generateVulnerabilityIssues: undefined },
       control: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
       editor: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
     },
     {
-      id: 'autoMerge', label: 'Automatic merge', group: 'Structure', place: hiddenPlace(autoMergeEntry, place('component.autoMerge', autoMergeEntry)),
+      id: 'autoMerge', label: 'Automatic merge of no-impact fixes', group: 'Structure', place: hiddenPlace(autoMergeVisibility, place('component.autoMerge', autoMergeEntry)),
       active: filter.autoMerge !== undefined, cleared: { autoMerge: undefined },
-      control: tri('autoMerge', 'Automatic merge'),
-      editor: tri('autoMerge', 'Automatic merge'),
+      control: tri('autoMerge', 'Automatic merge of no-impact fixes'),
+      editor: tri('autoMerge', 'Automatic merge of no-impact fixes'),
     },
     {
       id: 'javaVersion', label: 'Java version', group: 'Build & VCS', place: place('build.javaVersion', javaVersionEntry),

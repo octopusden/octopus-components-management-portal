@@ -132,7 +132,7 @@ describe('buildCreateRequest — vulnerability flags are never copied by a clone
       makeForm({ distributionExternal: false }),
       makeSource({ autoMerge: true, generateVulnerabilityIssues: true, distributionExternal: false }),
     )
-    expect(req.autoMerge).toBe(false)
+    expect('autoMerge' in req).toBe(false)
     expect('generateVulnerabilityIssues' in req).toBe(false)
   })
 })
@@ -150,15 +150,16 @@ describe('buildCreateRequest — autoRelease', () => {
 })
 
 describe('buildCreateRequest — generateVulnerabilityIssues + autoMerge', () => {
-  it('neither vulnerability flag is sent on create for an internal component; autoMerge is false', () => {
+  it('neither vulnerability flag is sent on create for an internal component', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: false }))
     expect('generateVulnerabilityIssues' in req).toBe(false)
-    expect(req.autoMerge).toBe(false)
+    expect('autoMerge' in req).toBe(false)
   })
 
-  it('generateVulnerabilityIssues is never sent on create, even for an external component', () => {
+  it('neither vulnerability flag is sent on create, even for an external component', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: true }))
     expect('generateVulnerabilityIssues' in req).toBe(false)
+    expect('autoMerge' in req).toBe(false)
   })
 
   it('autoMerge is stripped when the field is hidden or readonly', () => {

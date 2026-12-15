@@ -34,7 +34,7 @@ const FIELD_LABELS: Partial<Record<keyof ComponentFilter, string>> = {
   solution: 'Solution',
   autoRelease: 'Auto release',
   generateVulnerabilityIssues: 'Generate Vulnerability Issues',
-  autoMerge: 'Automatic merge',
+  autoMerge: 'Automatic merge of no-impact fixes',
   jiraTechnical: 'Jira technical',
   distributionExplicit: 'Distribution explicit',
   distributionExternal: 'Distribution external',
@@ -144,4 +144,20 @@ export function describeFilterChips(
   }
 
   return chips
+}
+
+/**
+ * The filter without the opt-in fields the field-config hides. A hidden field's URL value never
+ * applies: it is not sent to the query and gets no chip.
+ */
+export function withVisibleOptInFilters(
+  filter: ComponentFilter,
+  visible: { generateVulnerabilityIssues: boolean; autoMerge: boolean },
+): ComponentFilter {
+  const { generateVulnerabilityIssues, autoMerge, ...rest } = filter
+  return {
+    ...rest,
+    ...(visible.generateVulnerabilityIssues && generateVulnerabilityIssues !== undefined ? { generateVulnerabilityIssues } : {}),
+    ...(visible.autoMerge && autoMerge !== undefined ? { autoMerge } : {}),
+  }
 }

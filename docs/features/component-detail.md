@@ -157,7 +157,7 @@ autocomplete (`frontend/src/components/ui/ComponentSelect.tsx`) drives the paren
 | `testComponent` | `boolean` | Only when the General **Test component** switch differs from `component.testComponent` (value-compared like `canBeParent`). |
 | `autoRelease` | `boolean` | Only when the Release Process **Auto release** switch was changed in this edit (dirty), differs from `component.autoRelease`, and the field is editable for the user (not `hidden`, `readonly`, `editable: none`, or `adminOnly` for a non-admin). |
 | `generateVulnerabilityIssues` | `boolean` | Sent when the Vulnerabilities **Generate Vulnerability Issues** switch was changed in this edit and the component stays internal. Always sent when the component leaves External (the form value, On or Off). Never sent while the component is external (always on there). Stripped when field-config hides it or makes it readonly. |
-| `autoMerge` | `boolean` | Only when the Vulnerabilities **Automatic merge** switch was changed in this edit (dirty), differs from `component.autoMerge`, and the field is editable for the user (not `hidden`, `readonly`, `editable: none`, or `adminOnly` for a non-admin). |
+| `autoMerge` | `boolean` | Only when the Vulnerabilities **Automatic merge of no-impact fixes** switch was changed in this edit (dirty), differs from `component.autoMerge`, and the field is editable for the user (not `hidden`, `readonly`, `editable: none`, or `adminOnly` for a non-admin). |
 
 If any of these fields is always sent, a non-admin's plain edit (only `displayName` or owner) would 403 because the server's PATCH SpEL guards `(#request.archived == null or canArchiveComponent(...))` etc.
 

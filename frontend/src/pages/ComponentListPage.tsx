@@ -19,6 +19,8 @@ import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { canStartCreate, hasPermission, PERMISSIONS } from '@/lib/auth'
 import { useAdminMode } from '@/lib/adminModeStore'
 import { useFilterUrlState } from '../hooks/useFilterUrlState'
+import { useOptInFieldVisibility } from '../hooks/useFieldConfig'
+import { withVisibleOptInFilters } from '../lib/filterChips'
 import { applyPreset, DEFAULT_FILTER, type PresetId } from '../lib/listPresets'
 import { countCheckFailed } from '../lib/validation'
 import { ApiError } from '../lib/api'
@@ -69,7 +71,18 @@ export function ComponentListPage() {
   // Filter + preset are URL-shareable (spec §1.1/1.2): the query string is the
   // single source of truth, round-tripped via useFilterUrlState. Page/size stay
   // local (ephemeral paging is not worth a URL entry).
-  const { filter, preset: urlPreset, setState } = useFilterUrlState()
+  const { filter: urlFilter, preset: urlPreset, setState } = useFilterUrlState()
+  // A vulnerability opt-in filter applies only while its field is visible: a hidden field's URL value
+  // is dropped here, so it reaches neither the query, the panel nor the chips.
+  const optIn = {
+    generateVulnerabilityIssues: useOptInFieldVisibility('component.generateVulnerabilityIssues') !== 'hidden',
+    autoMerge: useOptInFieldVisibility('component.autoMerge') !== 'hidden',
+  }
+  const filter = useMemo(
+    () => withVisibleOptInFilters(urlFilter, optIn),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its two booleans are the inputs
+    [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge],
+  )
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)

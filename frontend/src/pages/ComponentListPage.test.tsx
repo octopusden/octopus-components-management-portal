@@ -831,3 +831,13 @@ describe('ComponentListPage — Validation Problems', () => {
     })
   })
 })
+
+describe('ComponentListPage — a hidden vulnerability filter never applies from the URL', () => {
+  it('?generateVulnerabilityIssues and ?autoMerge are not sent to the query while the fields are hidden', () => {
+    renderPage(['/components?generateVulnerabilityIssues=true&autoMerge=true&search=x'])
+    const filter = mockedUseComponents.mock.calls.at(-1)![0]!.filter
+    expect(filter).not.toHaveProperty('generateVulnerabilityIssues')
+    expect(filter).not.toHaveProperty('autoMerge')
+    expect(filter?.search).toBe('x')
+  })
+})

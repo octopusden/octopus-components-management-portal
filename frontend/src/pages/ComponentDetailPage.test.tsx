@@ -54,8 +54,17 @@ vi.mock('../hooks/useSupportedGroups', () => ({ useSupportedGroups: vi.fn() }))
 // Field-config hook — mocked so individual tests can pin TC fields to
 // 'hidden' / 'editable'. Default (set in beforeEach) returns editable for
 // every field path so existing tests behave unchanged.
-vi.mock('../hooks/useFieldConfig', () => ({
-  useFieldConfigEntry: vi.fn(),
+vi.mock('../hooks/useFieldConfig', () => {
+  const useFieldConfigEntry = vi.fn()
+  return {
+  useFieldConfigEntry,
+  // Opt-in fields resolve from the same per-path entry the tests drive; loading / failed /
+  // unnamed fail closed to hidden, as the real hook does.
+  useOptInFieldVisibility: (path: string) => {
+    const { entry, isLoading, isError } = useFieldConfigEntry(path)
+    if (isLoading || isError || entry.visibility === 'hidden') return 'hidden'
+    return entry.visibility
+  },
   useFieldConfigOptions: () => ({ options: [], isLoading: false }),
   // Real DocumentationTab / SolutionTab render FieldLabelText (useFieldLabel)
   // when a 400 routes to them or the Solution topic is active — return the fallback.
@@ -65,7 +74,8 @@ vi.mock('../hooks/useFieldConfig', () => ({
   // useVcsSection resolves External Registry editability through this hook;
   // default to editable (these tests don't exercise the admin gate).
   useFieldEditable: () => true,
-}))
+  }
+})
 // The page reads the raw field-config blob for that predicate; stub it away.
 vi.mock('../hooks/useAdminConfig', () => ({
   useFieldConfig: () => ({ data: undefined, isLoading: false, isError: false }),
@@ -1452,6 +1462,24 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
     const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
     expect(payload.distributionExternal).toBe(true)
     expect(payload.generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('internal with the opt-in On: External on then off before saving still sends the opt-in false', async () => {
+    stubClassification([
+      { label: 'ext-on', run: (_f, c) => c.setExternal(true) },
+      { label: 'ext-off', run: (_f, c) => c.setExternal(false) },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: false, generateVulnerabilityIssues: true }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('ext-on'))
+    fireEvent.click(screen.getByTestId('ext-off'))
+    await clickSaveAndConfirm()
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
+    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
+    expect(payload.generateVulnerabilityIssues).toBe(false)
   })
 
   it('External OFF for a component external at load: PATCH carries the opt-in false', async () => {

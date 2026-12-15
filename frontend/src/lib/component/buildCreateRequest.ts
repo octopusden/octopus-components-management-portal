@@ -247,7 +247,7 @@ function buildCreateOwnership(rows: CreateFormValues['ownership'] | undefined): 
 const VISIBILITY_GATED_CREATE_FIELDS = [
   'displayName', 'copyright', 'releaseManager', 'securityChampion',
   'distributionExplicit', 'distributionExternal', 'systems', 'clientCode',
-  'solution', 'autoRelease', 'autoMerge', 'productType', 'parentComponentName', 'releasesInDefaultBranch',
+  'solution', 'autoRelease', 'productType', 'parentComponentName', 'releasesInDefaultBranch',
   'vcsExternalRegistry',
 ] as const
 
@@ -329,9 +329,9 @@ export function buildCreateRequest(
     archived: false,
     // Never cloned: release automation must be opted in explicitly.
     autoRelease: false,
-    // Never cloned, never sent for generateVulnerabilityIssues: CRS sets the opt-in itself (an external
-    // component is always on, an internal one starts off).
-    autoMerge: false,
+    // Never cloned, never sent for the vulnerability opt-ins: CRS sets them itself (an external
+    // component is always on for Generate Vulnerability Issues, an internal one starts off; Automatic
+    // merge is off by default).
     releaseManager: [...form.releaseManager],
     securityChampion: [...form.securityChampion],
     copyright: form.copyright || undefined,

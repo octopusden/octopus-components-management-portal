@@ -79,7 +79,7 @@ import { selectBaseRow } from '../lib/api/baseRow'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { hasPermission, PERMISSIONS } from '../lib/auth'
 import { useAdminMode } from '../lib/adminModeStore'
-import { useFieldConfigEntry, isFieldEditableFor } from '../hooks/useFieldConfig'
+import { useFieldConfigEntry, isFieldEditableFor, useOptInFieldVisibility } from '../hooks/useFieldConfig'
 import { useFieldConfig } from '../hooks/useAdminConfig'
 import { parseServerFieldErrors } from '../lib/serverErrors'
 import { usePortalLinks, usePortalConfig } from '../hooks/useInfo'
@@ -288,8 +288,11 @@ function ComponentDetailEditor() {
   const { entry: copyrightFc } = useFieldConfigEntry('component.copyright')
   const { entry: canBeParentFc } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseFc } = useFieldConfigEntry('component.autoRelease')
-  const { entry: autoMergeFc } = useFieldConfigEntry('component.autoMerge')
-  const { entry: generateVulnerabilityIssuesFc } = useFieldConfigEntry('component.generateVulnerabilityIssues')
+  // Opt-in fields: hidden while field-config loads, fails, or does not name them (older CRS).
+  const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
+  const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
+  // The Vulnerabilities tab exists while at least one of its fields is visible.
+  const vulnerabilityTabVisible = generateVisibility !== 'hidden' || autoMergeVisibility !== 'hidden'
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -430,12 +433,13 @@ function ComponentDetailEditor() {
   const supportedVersionsSection = useSupportedVersionsSection(shell.id)
 
   // ── General/Misc slice (RHF touched-not-dirty gate, preserved verbatim) ──
-  // Turning Classification External OFF on a component that was external at load: the opt-in
-  // reads Off (dirty) for the now-internal component, so the user can turn it on again. Turning it
-  // back ON keeps the opt-in out of the request (the server holds it On).
+  // Every On -> Off transition of Classification External resets the opt-in to Off (dirty), so the
+  // user sees it and can turn it on again; the save then sends it (buildUpdateRequest sends it when
+  // the form value changed). Turning External back ON keeps the opt-in out of the request.
   function setExternalWithOptIn(v: boolean) {
+    const wasExternal = distributionSection.state.external
     distributionSection.setExternal(v)
-    if (!v && (component?.distributionExternal ?? false)) {
+    if (wasExternal && !v) {
       form.setValue('generateVulnerabilityIssues', false, { shouldDirty: true, shouldTouch: true })
     }
   }
@@ -462,11 +466,11 @@ function ComponentDetailEditor() {
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoRelease', user) ? 'editable' : 'readonly',
         autoMerge:
-          autoMergeFc.visibility === 'hidden'
+          autoMergeVisibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoMerge', user) ? 'editable' : 'readonly',
         generateVulnerabilityIssues:
-          generateVulnerabilityIssuesFc.visibility === 'hidden'
+          generateVisibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.generateVulnerabilityIssues', user) ? 'editable' : 'readonly',
       },
@@ -798,8 +802,6 @@ function ComponentDetailEditor() {
         let switchTo: string | null = null
         // The Vulnerabilities tab is absent when both of its fields are hidden: its 400s then have
         // no inline slot and no tab to switch to, so they fall through to the toast.
-        const vulnerabilityTabVisible =
-          generateVulnerabilityIssuesFc.visibility !== 'hidden' || autoMergeFc.visibility !== 'hidden'
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
           const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues'
@@ -1244,9 +1246,7 @@ function ComponentDetailEditor() {
                   { value: 'jira', label: 'Jira', count: br?.jira ? 1 : 0 },
                   ...(autoReleaseFc.visibility !== 'hidden' ? [{ value: 'release-process', label: 'Release Process' }] : []),
                   // The tab shows while at least one of its fields is visible.
-                  ...(generateVulnerabilityIssuesFc.visibility !== 'hidden' || autoMergeFc.visibility !== 'hidden'
-                    ? [{ value: 'vulnerabilities', label: 'Vulnerabilities' }]
-                    : []),
+                  ...(vulnerabilityTabVisible ? [{ value: 'vulnerabilities', label: 'Vulnerabilities' }] : []),
                   { value: 'escrow', label: 'Escrow', count: br?.escrow ? 1 : 0 },
                   { value: 'documentation', label: 'Documentation', count: docsCount },
                 ],
@@ -1383,11 +1383,14 @@ function ComponentDetailEditor() {
               </EditSurface>
             </TabsContent>
 
-            <TabsContent value="vulnerabilities">
-              <EditSurface canEdit={canEdit} label="Vulnerabilities">
-                <VulnerabilityAutomationTab form={form} external={distributionSection.state.external} />
-              </EditSurface>
-            </TabsContent>
+            {/* Not mounted at all while both fields are hidden: nothing of it renders. */}
+            {vulnerabilityTabVisible && (
+              <TabsContent value="vulnerabilities">
+                <EditSurface canEdit={canEdit} label="Vulnerabilities">
+                  <VulnerabilityAutomationTab form={form} external={distributionSection.state.external} />
+                </EditSurface>
+              </TabsContent>
+            )}
 
             <TabsContent value="misc">
               <EditSurface canEdit={canEdit} label="Misc">
