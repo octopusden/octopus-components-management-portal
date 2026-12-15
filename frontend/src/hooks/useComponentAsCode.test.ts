@@ -128,6 +128,26 @@ describe('useComponentAsCode', () => {
     await waitFor(() => expect(result.current.code.data).toBe('two roots'))
   })
 
+  it('a save while the first request is in flight never ends on the text from before it', async () => {
+    let answerFirst: (text: string) => void = () => {}
+    mockApi.getText
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue('two roots')
+    mockApi.patch.mockResolvedValue({})
+    const { result } = renderHook(
+      () => ({
+        code: useComponentAsCode('c1', { mode: 'full' }),
+        save: useUpdateComponent('c1').mutateAsync as (request: unknown) => Promise<unknown>,
+      }),
+      { wrapper: makeWrapper(30_000) },
+    )
+    await act(async () => {
+      await result.current.save({})
+      answerFirst('one root')
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
+  })
+
   it.each([
     ['component save', () => useUpdateComponent('c1').mutateAsync, {}],
     ['supported-versions save', () => useUpdateSupportedVersions('c1').mutateAsync, {}],
