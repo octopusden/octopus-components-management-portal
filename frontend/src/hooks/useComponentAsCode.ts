@@ -15,8 +15,10 @@ interface UseComponentAsCodeOptions {
  * drops the loaded views that are not, so switching to one never shows its old text.
  */
 export function refreshComponentAsCode(queryClient: QueryClient, id: string) {
-  queryClient.removeQueries({ queryKey: ['component-as-code', id], type: 'inactive' })
-  void queryClient.invalidateQueries({ queryKey: ['component-as-code', id] })
+  const queryKey = ['component-as-code', id]
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  // Invalidating alone joins a first request already in flight, which may answer with the old text.
+  void queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey }))
 }
 
 /**
