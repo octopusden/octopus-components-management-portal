@@ -81,7 +81,7 @@ export function ComponentListPage() {
   }
   const filter = useMemo(
     () => withVisibleOptInFilters(urlFilter, optIn),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its two booleans are the inputs
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its three booleans are the inputs
     [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge, optIn.autoReleaseNoImpact],
   )
   const navigate = useNavigate()

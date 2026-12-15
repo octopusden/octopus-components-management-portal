@@ -242,7 +242,8 @@ function parentComponentPatch(
   return { parentComponentName: trimmedParent, clearParent: undefined }
 }
 
-// Vulnerability automation fields (CRS SYS-120/SYS-119). `autoMerge` is dirty-gated and
+// Vulnerability automation fields (CRS SYS-120 generateVulnerabilityIssues, SYS-119 autoMerge,
+// SYS-121 autoReleaseNoImpact). `autoMerge` and `autoReleaseNoImpact` are dirty-gated and
 // value-compared like `autoRelease`. `generateVulnerabilityIssues` is never sent while the
 // component is external (the server rejects false there). A component leaving External becomes
 // internal: the server sets its stored opt-in to the request's value (false if none), and the

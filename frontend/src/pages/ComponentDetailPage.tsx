@@ -1393,7 +1393,7 @@ function ComponentDetailEditor() {
               </EditSurface>
             </TabsContent>
 
-            {/* Not mounted at all while both fields are hidden: nothing of it renders. */}
+            {/* Not mounted at all while all three vulnerability fields are hidden: nothing of it renders. */}
             {vulnerabilityTabVisible && (
               <TabsContent value="vulnerabilities">
                 <EditSurface canEdit={canEdit} label="Vulnerabilities">
