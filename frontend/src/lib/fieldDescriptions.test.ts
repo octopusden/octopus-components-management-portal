@@ -19,6 +19,7 @@ const EXPECTED_KEYS = [
   'component.canBeParent',
   'component.autoRelease',
   'component.autoMerge',
+  'component.autoReleaseNoImpact',
   'component.generateVulnerabilityIssues',
   'component.groupId',
   'component.solution',

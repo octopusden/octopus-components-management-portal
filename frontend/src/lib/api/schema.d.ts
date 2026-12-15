@@ -1725,6 +1725,7 @@ export interface components {
             artifactIds?: components["schemas"]["ArtifactIdRequest"][];
             autoMerge?: boolean;
             autoRelease?: boolean;
+            autoReleaseNoImpact: boolean;
             baseConfiguration: components["schemas"]["BaseConfigurationRequest"];
             canBeParent?: boolean;
             /** @description Optional free-text comment describing the change; recorded on the audit row. */
@@ -1766,6 +1767,7 @@ export interface components {
             artifactIds: components["schemas"]["ArtifactIdResponse"][];
             autoMerge: boolean;
             autoRelease: boolean;
+            autoReleaseNoImpact: boolean;
             canBeParent: boolean;
             canEdit?: boolean;
             clientCode?: string;
@@ -1870,6 +1872,7 @@ export interface components {
             archived: boolean;
             autoMerge: boolean;
             autoRelease: boolean;
+            autoReleaseNoImpact: boolean;
             buildSystem?: string;
             canBeParent: boolean;
             componentOwner?: string;
@@ -1942,6 +1945,7 @@ export interface components {
             artifactIds?: components["schemas"]["ArtifactIdRequest"][];
             autoMerge?: boolean;
             autoRelease?: boolean;
+            autoReleaseNoImpact?: boolean;
             baseConfiguration?: components["schemas"]["BaseConfigurationRequest"];
             canBeParent?: boolean;
             /** @description Optional free-text comment describing the change; recorded on the audit row. */
@@ -8205,6 +8209,7 @@ export interface operations {
                 testComponent?: boolean;
                 autoRelease?: boolean;
                 autoMerge?: boolean;
+                autoReleaseNoImpact?: boolean;
                 generateVulnerabilityIssues?: boolean;
                 search?: string;
                 owner?: string[];

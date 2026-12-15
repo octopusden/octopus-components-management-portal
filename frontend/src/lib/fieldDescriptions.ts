@@ -27,6 +27,8 @@ export const fieldDescriptions: Record<string, string> = {
     'Releases of the component may be started automatically by release automation (for example the CVE remediation service) once a release candidate passes its gates. Off: a person starts every release.',
   'component.generateVulnerabilityIssues':
     'Public Vulnerability issues are generated for this internal component when on. Always on for an external component.',
+  'component.autoReleaseNoImpact':
+    'Automation may release a version that carries nothing but no-impact fixes once every check passes.',
   'component.autoMerge':
     'Automation may merge a dependency-fix PR whose analysis finds no impact once every check passes.',
   'component.solution':
