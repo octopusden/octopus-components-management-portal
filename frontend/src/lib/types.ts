@@ -75,7 +75,7 @@ export interface ComponentDetail {
   // switch); a component with canBeParent=true may not have a parent.
   canBeParent?: boolean
   autoRelease?: boolean
-  // Vulnerability automation (CRS SYS-118/SYS-119). The effective value: always true for an external component.
+  // Vulnerability automation (CRS SYS-120/SYS-119). The effective value: always true for an external component.
   generateVulnerabilityIssues?: boolean
   autoMerge?: boolean
   version: number

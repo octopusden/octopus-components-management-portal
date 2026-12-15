@@ -94,7 +94,7 @@ export interface GeneralFormValues {
   testComponent: boolean
   // Release automation may start releases of this component. Value-compared on save.
   autoRelease: boolean
-  // Vulnerability automation (CRS SYS-118/SYS-119). Value-compared on save; see VulnerabilityAutomationTab.
+  // Vulnerability automation (CRS SYS-120/SYS-119). Value-compared on save; see VulnerabilityAutomationTab.
   generateVulnerabilityIssues: boolean
   autoMerge: boolean
   parentComponentName: string
