@@ -65,6 +65,7 @@ import { ValidationProblemsList } from '../components/ValidationProblemsList'
 import { TeamCityValidationsTab } from '../components/TeamCityValidationsTab'
 import { EmptyState } from '../components/ui/empty-state'
 import { useComponent, useUpdateComponent, useDeleteComponent, useFieldOverrides } from '../hooks/useComponent'
+import { refreshComponentAsCode } from '../hooks/useComponentAsCode'
 import { useToast } from '../hooks/use-toast'
 import { ApiError } from '../lib/api'
 import { useOptimisticConflict } from '../hooks/useOptimisticConflict'
@@ -742,6 +743,7 @@ function ComponentDetailEditor() {
           // against it and the next save carries its version. One re-base per
           // rejected save, so no retry loop.
           await queryClient.refetchQueries({ queryKey: ['field-overrides', id ?? ''], type: 'active' })
+          refreshComponentAsCode(queryClient, id ?? '')
           const latest = queryClient.getQueryData<ComponentDetail>(['component', id ?? ''])
           if (latest) {
             baseVersionRef.current = { id: latest.id, version: latest.version }

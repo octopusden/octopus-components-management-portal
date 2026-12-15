@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery, QueryObserver } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ComponentDetailPage } from './ComponentDetailPage'
 import type { User } from '@/lib/auth'
@@ -286,12 +286,21 @@ describe('ComponentDetailPage — field overrides after an optimistic 409 (#280)
         return Promise.reject(new ApiError(409, 'conflict', JSON.stringify({ errorCode: 'OPTIMISTIC_LOCK', errorMessage: 'stale' })))
       })
       .mockImplementation(() => Promise.resolve())
+    const fetchAsCode = vi.fn().mockResolvedValueOnce('before the other save').mockResolvedValue('after the other save')
+    const openView = new QueryObserver(client, { queryKey: ['component-as-code', 'comp-1', null], queryFn: fetchAsCode })
+    const closeView = openView.subscribe(() => {})
+    await waitFor(() => expect(openView.getCurrentResult().data).toBe('before the other save'))
+    client.setQueryData(['component-as-code', 'comp-1', '1.0'], 'before the other save')
     renderPage(mutateAsync, client)
     await deleteSeededOverride()
 
     click(screen.getByRole('button', { name: /save changes/i }))
     click(await screen.findByRole('button', { name: /^confirm$/i }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    // As Code text predates what the other user saved: the open view refetches, the other is dropped.
+    await waitFor(() => expect(openView.getCurrentResult().data).toBe('after the other save'))
+    expect(client.getQueryState(['component-as-code', 'comp-1', '1.0'])).toBeUndefined()
+    closeView()
     await waitFor(() => expect(screen.getByRole('button', { name: /save changes/i })).toBeDefined())
 
     click(screen.getByRole('button', { name: /save changes/i }))
