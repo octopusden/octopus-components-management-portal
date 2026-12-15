@@ -20,6 +20,7 @@ import { canStartCreate, hasPermission, PERMISSIONS } from '@/lib/auth'
 import { useAdminMode } from '@/lib/adminModeStore'
 import { useFilterUrlState } from '../hooks/useFilterUrlState'
 import { useOptInFieldVisibility } from '../hooks/useFieldConfig'
+import { useFieldConfig } from '../hooks/useAdminConfig'
 import { withVisibleOptInFilters } from '../lib/filterChips'
 import { applyPreset, DEFAULT_FILTER, type PresetId } from '../lib/listPresets'
 import { countCheckFailed } from '../lib/validation'
@@ -84,6 +85,19 @@ export function ComponentListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its three booleans are the inputs
     [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge, optIn.autoReleaseNoImpact],
   )
+  // Once field-config has settled (loaded or failed), a hidden opt-in filter is removed from the URL,
+  // so a shared link does not reapply it later. While it loads, a deep link is left alone.
+  const fieldConfig = useFieldConfig()
+  const fieldConfigSettled = !fieldConfig.isLoading && (fieldConfig.data !== undefined || fieldConfig.isError)
+  const hiddenOptInInUrl =
+    (urlFilter.generateVulnerabilityIssues !== undefined && !optIn.generateVulnerabilityIssues) ||
+    (urlFilter.autoMerge !== undefined && !optIn.autoMerge) ||
+    (urlFilter.autoReleaseNoImpact !== undefined && !optIn.autoReleaseNoImpact)
+  // Declared before the legacy-preset rewrite below: both replace the URL, and the later one wins.
+  useEffect(() => {
+    if (!fieldConfigSettled || !hiddenOptInInUrl) return
+    setState({ filter, preset: urlPreset })
+  }, [fieldConfigSettled, hiddenOptInInUrl, filter, urlPreset, setState])
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)

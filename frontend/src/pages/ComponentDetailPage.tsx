@@ -382,6 +382,12 @@ function ComponentDetailEditor() {
       setActiveTab('general')
     }
   }, [activeTab, showSolutionToggle])
+  // The same for Vulnerabilities: once all its fields are hidden the tab is gone, so fall back to General.
+  useEffect(() => {
+    if (activeTab === 'vulnerabilities' && !vulnerabilityTabVisible) {
+      setActiveTab('general')
+    }
+  }, [activeTab, vulnerabilityTabVisible])
 
   // P1-1: re-hydrate the page-level RHF form when the component id CHANGES to a
   // DIFFERENT id — independent of which tab is mounted. GeneralTab's own
@@ -389,16 +395,16 @@ function ComponentDetailEditor() {
   // non-General tab would otherwise leave the form holding A's name/owner/parent
   // and build a spurious patch against B (even a rename B→A). Keyed on id (not
   // the component object) so a same-id sibling-save setQueryData does NOT
-  // form.reset over an in-progress General edit. The FIRST load is intentionally
-  // skipped (we only record the id): GeneralTab is the default-mounted tab and
-  // owns initial hydration (its own reset to the server values, on a pristine form).
+  // form.reset over an in-progress General edit. On the first load GeneralTab (the default tab) hydrates
+  // itself on mount; when another tab opens first (a deep link), GeneralTab is not mounted, so the page
+  // hydrates the form here.
   const hydratedIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!component) return
     const prevId = hydratedIdRef.current
     if (prevId === component.id) return
     hydratedIdRef.current = component.id
-    if (prevId === null) return // first load — GeneralTab hydrates on mount
+    if (prevId === null && activeTab === 'general') return // first load on General: GeneralTab hydrates on mount
     form.reset(mapComponentToForm(component))
     form.clearErrors()
     // A conflict banner belongs to the component that was being saved when it
@@ -409,7 +415,7 @@ function ComponentDetailEditor() {
     setBuildConflict(null)
     // `form` is a stable RHF ref (never changes identity); listed for
     // exhaustive-deps lint only — the id ref-compare is the real gate.
-  }, [component, form])
+  }, [component, form, activeTab])
 
   // ── Section state hooks (the five ex-useState tabs). Each owns its local
   // state + last-saved snapshot and contributes a payload slice + dirty flag.

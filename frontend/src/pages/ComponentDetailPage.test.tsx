@@ -1505,6 +1505,43 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
 // but not dirty, and the change must still reach the PATCH.
 
 // Owner requirement: nothing about CVELAB is visible while the vulnerability fields are not enabled.
+describe('ComponentDetailPage — the page form is loaded whatever tab opens first', () => {
+  afterEach(() => {
+    realVulnerabilityTab.enabled = false
+  })
+
+  it('a deep link to As Code, then Vulnerabilities: the stored automation flags show as stored', async () => {
+    realVulnerabilityTab.enabled = true
+    renderPage(
+      { ...baseComponent, autoMerge: true, autoReleaseNoImpact: true, generateVulnerabilityIssues: true },
+      makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']),
+      { initialEntry: '/components/comp-1?tab=as-code&line=1' },
+    )
+    await userEvent.click(screen.getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /automatic release of no-impact fixes/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /generate vulnerability issues/i }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('the Vulnerabilities tab selected when its fields all hide: the page falls back to General', async () => {
+    const { router } = renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    const sidebar = () => screen.getAllByRole('tablist')[0]!
+    await userEvent.click(within(sidebar()).getByRole('tab', { name: /vulnerabilities/i }))
+    expect(within(sidebar()).getByRole('tab', { name: /vulnerabilities/i }).getAttribute('data-state')).toBe('active')
+
+    // field-config reloads with all three opt-in fields hidden.
+    mockedUseFieldConfigEntry.mockImplementation(() => ({
+      entry: { visibility: 'hidden' as const, required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    await act(async () => { await router.navigate('/components/comp-1?reload=1') })
+
+    expect(within(sidebar()).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
+    expect(within(sidebar()).getByRole('tab', { name: 'General' }).getAttribute('data-state')).toBe('active')
+  })
+})
+
 describe('ComponentDetailPage — CVELAB text follows the vulnerability field-config', () => {
   afterEach(() => {
     realVulnerabilityTab.enabled = false
