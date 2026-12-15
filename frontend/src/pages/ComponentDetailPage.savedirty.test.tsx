@@ -168,4 +168,56 @@ describe('ComponentDetailPage — save clears dirty (Acceptance #3, real cache p
     expect(screen.queryByText('Unsaved changes')).toBeNull()
     expect((screen.getByTestId('enum-build-javaVersion') as HTMLInputElement).value).toBe('21')
   })
+
+  it('a new VCS root saved with a server-set name leaves the editor clean', async () => {
+    // The component has no VCS roots. The form sends the new root with name null;
+    // the registry names it "main" and echoes it back as vcs-1 at version 10.
+    apiMock.get.mockImplementation((path: string) =>
+      Promise.resolve(path.endsWith('/field-overrides') ? [] : baseComponent),
+    )
+    const vcsRoot = {
+      id: 'vcs-1', sortOrder: 0, name: 'main', vcsPath: 'ssh://git@demo.example.com/app-core.git',
+      repositoryType: 'GIT', tag: 'v$version', branch: 'release/*', hotfixBranch: null,
+    }
+    const saved: ComponentDetail = {
+      ...baseComponent, version: 10,
+      configurations: [{ ...baseComponent.configurations![0]!, vcsEntries: [vcsRoot] }],
+    }
+    apiMock.patch.mockResolvedValue(saved)
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createMemoryRouter(
+      [
+        { path: '/components', element: <div data-testid="list-page" /> },
+        { path: '/components/:id', element: <ComponentDetailPage /> },
+      ],
+      { initialEntries: ['/components/comp-1'] },
+    )
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+
+    await screen.findByRole('tab', { name: /^Build/ })
+    await openTab(/^VCS/)
+    fireEvent.click(screen.getByRole('button', { name: /add vcs root/i }))
+    fireEvent.change(screen.getByPlaceholderText('ssh://git@...'), { target: { value: vcsRoot.vcsPath } })
+    fireEvent.change(screen.getByPlaceholderText('Branch pattern'), { target: { value: 'release/*' } })
+    fireEvent.change(screen.getByPlaceholderText('Tag pattern'), { target: { value: 'v$version' } })
+    await waitFor(() => expect(screen.getByText('Unsaved changes')).toBeDefined())
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^confirm$/i }))
+
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledOnce())
+    const body = apiMock.patch.mock.calls[0]![1] as { baseConfiguration?: { vcsEntries?: Array<{ name: string | null }> } }
+    expect(body.baseConfiguration?.vcsEntries?.[0]?.name).toBeNull()
+
+    await waitFor(() => expect(screen.getByText('All changes saved')).toBeDefined())
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    expect((document.getElementById('vcs-0-name') as HTMLInputElement).value).toBe('main')
+  })
 })
