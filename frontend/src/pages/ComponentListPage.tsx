@@ -85,19 +85,20 @@ export function ComponentListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its three booleans are the inputs
     [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge, optIn.autoReleaseNoImpact],
   )
-  // Once field-config has settled (loaded or failed), a hidden opt-in filter is removed from the URL,
-  // so a shared link does not reapply it later. While it loads, a deep link is left alone.
+  // Once field-config has loaded successfully, a hidden opt-in filter is removed from the URL, so a shared
+  // link does not reapply it later. While it loads, or after a failed read, the URL is left as it is; the
+  // hidden filter still never reaches the query or the chips.
   const fieldConfig = useFieldConfig()
-  const fieldConfigSettled = !fieldConfig.isLoading && (fieldConfig.data !== undefined || fieldConfig.isError)
+  const fieldConfigLoaded = !fieldConfig.isLoading && !fieldConfig.isError && fieldConfig.data !== undefined
   const hiddenOptInInUrl =
     (urlFilter.generateVulnerabilityIssues !== undefined && !optIn.generateVulnerabilityIssues) ||
     (urlFilter.autoMerge !== undefined && !optIn.autoMerge) ||
     (urlFilter.autoReleaseNoImpact !== undefined && !optIn.autoReleaseNoImpact)
   // Declared before the legacy-preset rewrite below: both replace the URL, and the later one wins.
   useEffect(() => {
-    if (!fieldConfigSettled || !hiddenOptInInUrl) return
+    if (!fieldConfigLoaded || !hiddenOptInInUrl) return
     setState({ filter, preset: urlPreset })
-  }, [fieldConfigSettled, hiddenOptInInUrl, filter, urlPreset, setState])
+  }, [fieldConfigLoaded, hiddenOptInInUrl, filter, urlPreset, setState])
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)

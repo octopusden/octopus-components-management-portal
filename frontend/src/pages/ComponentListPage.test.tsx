@@ -857,6 +857,13 @@ describe('ComponentListPage — a hidden opt-in filter in the URL is removed onc
     expect(searchOf()).toContain('generateVulnerabilityIssues=true')
   })
 
+  it('a failed field-config read keeps the URL, but the hidden filter still does not query', () => {
+    mockFieldConfigState.value = { data: undefined, isLoading: false, isError: true }
+    renderPage(['/components?generateVulnerabilityIssues=true&search=x'])
+    expect(searchOf()).toContain('generateVulnerabilityIssues=true')
+    expect(mockedUseComponents.mock.calls.at(-1)![0]!.filter).not.toHaveProperty('generateVulnerabilityIssues')
+  })
+
   it('once field-config resolves without the field, the URL drops it and keeps the other filters', async () => {
     mockFieldConfigState.value = {
       data: { component: { autoMerge: { visibility: 'editable' } } },
