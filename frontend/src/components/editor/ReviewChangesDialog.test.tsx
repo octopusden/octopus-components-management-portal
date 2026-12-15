@@ -91,4 +91,17 @@ describe('ReviewChangesDialog', () => {
     setup({ errorBanner: 'Overlaps with existing override [1.4,1.5)' })
     expect(screen.getByRole('alert')).toHaveTextContent('Overlaps with existing override [1.4,1.5)')
   })
+
+  it('stays open on Escape and the close button while saving', () => {
+    const { onOpenChange } = setup({ isSaving: true })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('closes on Escape when not saving', () => {
+    const { onOpenChange } = setup()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })

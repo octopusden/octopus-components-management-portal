@@ -256,6 +256,20 @@ describe('useVcsSection acceptSaved (save response)', () => {
     expect(result.current.slice.diff).toMatchObject([{ oldValue: 'release', newValue: 'feature' }])
   })
 
+  it('ignores the response of a component the user has left', () => {
+    const { result, rerender } = renderHook(({ c }) => useVcsSection(c), {
+      wrapper: wrapper(),
+      initialProps: { c: makeComponent() },
+    })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    const submitted = result.current
+    rerender({ c: makeComponent({ id: 'c-2' }, root('other')) })
+
+    act(() => submitted.acceptSaved(makeComponent({ version: 6 }, root('develop'))))
+    expect(result.current.entries[0]?.branch).toBe('other')
+    expect(result.current.slice.isDirty).toBe(false)
+  })
+
   it('a clean section keeps a blank, path-less row the user is typing', () => {
     const initial = makeComponent()
     const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
