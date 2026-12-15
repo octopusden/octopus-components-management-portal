@@ -796,10 +796,15 @@ function ComponentDetailEditor() {
         // on a per-range row shows in its (closed) editor, so it keeps the toast.
         let anyFieldMapped = vcsSection.applyServerErrors(fieldErrors, sentOverrideIds)
         let switchTo: string | null = null
+        // The Vulnerabilities tab is absent when both of its fields are hidden: its 400s then have
+        // no inline slot and no tab to switch to, so they fall through to the toast.
+        const vulnerabilityTabVisible =
+          generateVulnerabilityIssuesFc.visibility !== 'hidden' || autoMergeFc.visibility !== 'hidden'
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
+          const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues'
           const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease' ||
-            field === 'autoMerge' || field === 'generateVulnerabilityIssues'
+            (isVulnerabilityField && vulnerabilityTabVisible)
           // `labels` is a page-level RHF field edited in the always-visible
           // header (not a tab), so it isn't in GENERAL_TAB_FIELDS. Map its 400
           // to form.setError anyway → HeaderLabelsEditor shows it inline instead
@@ -811,7 +816,7 @@ function ComponentDetailEditor() {
           }
           // First non-General offending field decides the section to switch to.
           if (switchTo === null && !(isGeneral && !isOtherTab)) {
-            const target = sectionForField(field)
+            const target = isVulnerabilityField && !vulnerabilityTabVisible ? null : sectionForField(field)
             // Normally 'general' isn't a switch target (RHF general fields render
             // inline on the default tab). But section-state fields mapped to
             // General (the Classification Explicit/External toggles, which are NOT

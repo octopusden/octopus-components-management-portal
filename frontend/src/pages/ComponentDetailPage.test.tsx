@@ -2075,6 +2075,43 @@ describe('ComponentDetailPage — cross-tab 400 + displayName clear', () => {
     },
   )
 
+  it('with both vulnerability fields hidden (no tab), a 400 on generateVulnerabilityIssues shows the toast and never switches', async () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: {
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues'
+          ? 'hidden'
+          : 'editable') as 'hidden' | 'editable',
+        required: false,
+      },
+      isLoading: false,
+      isError: false,
+    }))
+    vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'button',
+        { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+        'edit',
+      )
+    })
+    const mutateAsync = vi.fn(() =>
+      Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: 'generateVulnerabilityIssues: not allowed' }))),
+    )
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+    fireEvent.click(screen.getByTestId('edit'))
+    await clickSaveAndConfirm()
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledOnce())
+    expect((mockToast.mock.calls[0]?.[0] as { title?: string }).title).toBe('Save failed')
+    expect(screen.queryByTestId('vulnerability-automation-tab')).toBeNull()
+    expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
+  })
+
   it('auto-switches to the Documentation tab when a 400 maps to a docs field', async () => {
     vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
       useEffect(() => {
