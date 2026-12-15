@@ -162,37 +162,13 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
   const nameChanged = trimmedName !== '' && trimmedName !== component.name
   const renameField = nameChanged ? trimmedName : undefined
 
-  // parentComponentName: blank = clear (null), unchanged = omit, else set.
-  const trimmedParent = values.parentComponentName.trim()
-  const currentParent = component.parentComponentName ?? ''
-  const parentComponentName: string | null | undefined =
-    trimmedParent === currentParent
-      ? undefined
-      : trimmedParent === ''
-        ? null
-        : trimmedParent
-
   // canBeParent: value-compared (boolean, no null ambiguity) like `archived`.
   const canBeParentChanged = (values.canBeParent ?? false) !== (component.canBeParent ?? false)
   const autoReleaseChanged =
     dirtyFields.autoRelease === true &&
     (values.autoRelease ?? false) !== (component.autoRelease ?? false) &&
     visibilities.autoRelease === 'editable'
-  const autoMergeChanged =
-    dirtyFields.autoMerge === true &&
-    (values.autoMerge ?? false) !== (component.autoMerge ?? false) &&
-    visibilities.autoMerge === 'editable'
-  const generateChanged =
-    dirtyFields.generateVulnerabilityIssues === true &&
-    (values.generateVulnerabilityIssues ?? false) !== (component.generateVulnerabilityIssues ?? false)
-  // A component leaving External becomes internal: the server sets its stored opt-in to the request's
-  // value (false if none), and the response's effective value was true, so the opt-in is always sent.
-  const leavingExternal = (component.distributionExternal ?? false) && !external
-  const generateEditable = visibilities.generateVulnerabilityIssues === 'editable'
   const testComponentChanged = (values.testComponent ?? false) !== (component.testComponent ?? false)
-  // Clearing a parent needs the explicit clearParent flag — `parentComponentName:
-  // null` reads as "don't touch" server-side. Fires only on non-empty → empty.
-  const clearParent = currentParent !== '' && trimmedParent === ''
   const docsPatch = buildDocsPatch(component, values, dirtyFields)
   const artifactIdsPatch = buildArtifactIdsPatch(component, values, dirtyFields)
 
@@ -226,13 +202,8 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
     archived: archivedChanged ? values.archived : undefined,
     testComponent: testComponentChanged ? values.testComponent : undefined,
     autoRelease: autoReleaseChanged ? values.autoRelease : undefined,
-    generateVulnerabilityIssues:
-      generateEditable && (leavingExternal || (!external && generateChanged))
-        ? values.generateVulnerabilityIssues
-        : undefined,
-    autoMerge: autoMergeChanged ? values.autoMerge : undefined,
-    parentComponentName,
-    clearParent: clearParent ? true : undefined,
+    ...vulnerabilityAutomationPatch(component, values, visibilities, dirtyFields, external),
+    ...parentComponentPatch(component, values),
     canBeParent:
       visibilities.canBeParent === 'hidden' || !canBeParentChanged ? undefined : values.canBeParent,
     // releaseManager / securityChampion mirror `labels` exactly: dirty-gated
@@ -252,6 +223,49 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
     labels: dirtyList(visibilities.labels, dirtyFields.labels, labelsArray),
     ...docsPatch,
     ...artifactIdsPatch,
+  }
+}
+
+// parentComponentName: blank = clear (null), unchanged = omit, else set. Clearing a parent needs
+// the explicit clearParent flag, because `parentComponentName: null` reads as "don't touch" server-side.
+function parentComponentPatch(
+  component: ComponentDetail,
+  values: GeneralFormValues,
+): Pick<ComponentUpdateRequest, 'parentComponentName' | 'clearParent'> {
+  const trimmedParent = values.parentComponentName.trim()
+  const currentParent = component.parentComponentName ?? ''
+  if (trimmedParent === currentParent) return { parentComponentName: undefined, clearParent: undefined }
+  if (trimmedParent === '') return { parentComponentName: null, clearParent: true }
+  return { parentComponentName: trimmedParent, clearParent: undefined }
+}
+
+// Vulnerability automation fields (CRS SYS-118/SYS-119). `autoMerge` is dirty-gated and
+// value-compared like `autoRelease`. `generateVulnerabilityIssues` is never sent while the
+// component is external (the server rejects false there). A component leaving External becomes
+// internal: the server sets its stored opt-in to the request's value (false if none), and the
+// response's effective value was true, so the opt-in is always sent when it leaves.
+function vulnerabilityAutomationPatch(
+  component: ComponentDetail,
+  values: GeneralFormValues,
+  visibilities: FieldVisibilities,
+  dirtyFields: DirtyFlags,
+  external: boolean,
+): Pick<ComponentUpdateRequest, 'generateVulnerabilityIssues' | 'autoMerge'> {
+  const autoMergeChanged =
+    dirtyFields.autoMerge === true &&
+    (values.autoMerge ?? false) !== (component.autoMerge ?? false) &&
+    visibilities.autoMerge === 'editable'
+  const generateChanged =
+    dirtyFields.generateVulnerabilityIssues === true &&
+    (values.generateVulnerabilityIssues ?? false) !== (component.generateVulnerabilityIssues ?? false)
+  const leavingExternal = (component.distributionExternal ?? false) && !external
+  const generateEditable = visibilities.generateVulnerabilityIssues === 'editable'
+  return {
+    generateVulnerabilityIssues:
+      generateEditable && (leavingExternal || (!external && generateChanged))
+        ? values.generateVulnerabilityIssues
+        : undefined,
+    autoMerge: autoMergeChanged ? values.autoMerge : undefined,
   }
 }
 
