@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useSearchParams } from 'react-router'
@@ -99,9 +99,19 @@ vi.mock('../components/editor/MiscTab', async () => {
 vi.mock('../components/editor/ReleaseProcessTab', () => ({
   ReleaseProcessTab: () => React.createElement('div', { 'data-testid': 'release-process-tab' }),
 }))
-vi.mock('../components/editor/VulnerabilityAutomationTab', () => ({
-  VulnerabilityAutomationTab: () => React.createElement('div', { 'data-testid': 'vulnerability-automation-tab' }),
-}))
+// Stubbed by default; the CVELAB guard flips `realVulnerabilityTab` to render the real tab.
+const realVulnerabilityTab = vi.hoisted(() => ({ enabled: false }))
+vi.mock('../components/editor/VulnerabilityAutomationTab', async () => {
+  const actual = await vi.importActual<typeof import('../components/editor/VulnerabilityAutomationTab')>(
+    '../components/editor/VulnerabilityAutomationTab',
+  )
+  return {
+    VulnerabilityAutomationTab: (props: React.ComponentProps<typeof actual.VulnerabilityAutomationTab>) =>
+      realVulnerabilityTab.enabled
+        ? React.createElement(actual.VulnerabilityAutomationTab, props)
+        : React.createElement('div', { 'data-testid': 'vulnerability-automation-tab' }),
+  }
+})
 vi.mock('../components/editor/BuildTab', () => ({
   BuildTab: ({ conflictError }: { conflictError?: string | null }) =>
     React.createElement('div', { 'data-testid': 'build-tab', 'data-conflict-error': conflictError ?? '' }),
@@ -1463,6 +1473,42 @@ describe('ComponentDetailPage — External with generateVulnerabilityIssues', ()
     const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
     expect(payload.distributionExternal).toBe(false)
     expect(payload.generateVulnerabilityIssues).toBe(false)
+  })
+})
+
+// Owner requirement: nothing about CVELAB is visible while the vulnerability fields are not enabled.
+describe('ComponentDetailPage — CVELAB text follows the vulnerability field-config', () => {
+  afterEach(() => {
+    realVulnerabilityTab.enabled = false
+  })
+
+  it('both fields hidden: no CVELAB text on any tab, and no Vulnerabilities tab', async () => {
+    realVulnerabilityTab.enabled = true
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: {
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues'
+          ? 'hidden'
+          : 'editable') as 'hidden' | 'editable',
+        required: false,
+      },
+      isLoading: false,
+      isError: false,
+    }))
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
+    const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')
+    expect(tabs.length).toBeGreaterThan(1)
+    for (const tab of tabs) {
+      await userEvent.click(tab)
+      expect(document.body.textContent ?? '').not.toMatch(/cvelab/i)
+    }
+  })
+
+  it('a visible field: the Vulnerabilities tab shows the CVELAB heading', async () => {
+    realVulnerabilityTab.enabled = true
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    await userEvent.click(within(screen.getByRole('tablist')).getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByText('Vulnerability automation (CVELAB)')).toBeDefined()
   })
 })
 
