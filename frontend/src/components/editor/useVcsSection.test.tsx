@@ -221,3 +221,64 @@ describe('useVcsSection rebase (#280)', () => {
     expect(result.current.slice.request.baseConfiguration).toBeUndefined()
   })
 })
+
+describe('useVcsSection acceptSaved (save response)', () => {
+  const root = (branch: string, name = 'main') =>
+    makeBaseRow({
+      vcsEntries: [{ id: 'vcs-1', sortOrder: 0, name, vcsPath: 'ssh://git@example.com/repo.git', repositoryType: 'GIT', tag: 'v$version', branch, hotfixBranch: null }],
+    })
+
+  it('a dirty section takes the server value and reads clean', () => {
+    // Keep one component object: the page passes a stable query value, and a fresh
+    // object per render would look like a refetch to the re-seed effect.
+    const initial = makeComponent()
+    const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    expect(result.current.slice.isDirty).toBe(true)
+
+    // The registry normalized the branch on write.
+    act(() => result.current.acceptSaved(makeComponent({ version: 6 }, root('release'))))
+    expect(result.current.entries[0]?.branch).toBe('release')
+    expect(result.current.slice.isDirty).toBe(false)
+  })
+
+  it('keeps an edit made while the save was pending', () => {
+    const initial = makeComponent()
+    const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    // The save runs with the section as it was when the user confirmed.
+    const submitted = result.current
+    act(() => result.current.updateEntry(0, 'branch', 'feature'))
+
+    act(() => submitted.acceptSaved(makeComponent({ version: 6 }, root('release'))))
+    expect(result.current.entries[0]?.branch).toBe('feature')
+    expect(result.current.slice.isDirty).toBe(true)
+    expect(result.current.slice.diff).toMatchObject([{ oldValue: 'release', newValue: 'feature' }])
+  })
+
+  it('ignores the response of a component the user has left', () => {
+    const { result, rerender } = renderHook(({ c }) => useVcsSection(c), {
+      wrapper: wrapper(),
+      initialProps: { c: makeComponent() },
+    })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    const submitted = result.current
+    rerender({ c: makeComponent({ id: 'c-2' }, root('other')) })
+
+    act(() => submitted.acceptSaved(makeComponent({ version: 6 }, root('develop'))))
+    expect(result.current.entries[0]?.branch).toBe('other')
+    expect(result.current.slice.isDirty).toBe(false)
+  })
+
+  it('a clean section keeps a blank, path-less row the user is typing', () => {
+    const initial = makeComponent()
+    const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
+    act(() => result.current.addEntry())
+    expect(result.current.entries).toHaveLength(2)
+    expect(result.current.slice.isDirty).toBe(false)
+
+    act(() => result.current.acceptSaved(makeComponent({ version: 6 })))
+    expect(result.current.entries).toHaveLength(2)
+    expect(result.current.entries[1]?.vcsPath).toBe('')
+  })
+})

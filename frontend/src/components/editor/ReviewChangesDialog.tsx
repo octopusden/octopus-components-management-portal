@@ -71,8 +71,10 @@ export function ReviewChangesDialog({ open, onOpenChange, diff, onConfirm, isSav
     })
   }
 
+  // While saving, Escape, the close button and an outside click are blocked like
+  // Cancel: an edit made behind a pending save would race its response.
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (next || !isSaving) onOpenChange(next) }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Review changes</DialogTitle>

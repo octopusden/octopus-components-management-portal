@@ -198,6 +198,8 @@ export interface VcsSection {
   reset: () => void
   /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
   rebase: (latest: ComponentDetail) => void
+  /** Adopt the save response (server-normalized values); see useSectionSnapshot. */
+  acceptSaved: (saved: ComponentDetail) => void
   /** Registry checkout layout errors on base entries, keyed `<entry index>.<field>`
    *  (`buildWorkingDirectory` for the row's own field). */
   entryErrors: Record<string, string>
@@ -229,7 +231,7 @@ function routeVcsError(path: string, rowIds: string[], stateIndexOfSent: number[
 }
 
 export function useVcsSection(component: ComponentDetail): VcsSection {
-  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(
+  const { state, setState, snapshotRef, isDirty, reseed, rebase, acceptSaved } = useSectionSnapshot(
     component,
     snapshotFrom,
     projectVcs,
@@ -346,6 +348,7 @@ export function useVcsSection(component: ComponentDetail): VcsSection {
     slice,
     reset,
     rebase,
+    acceptSaved,
     entryErrors,
     overrideEntryErrors,
     applyServerErrors,

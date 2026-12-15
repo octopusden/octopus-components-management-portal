@@ -24,6 +24,9 @@ import { deepEqual } from '../../lib/editor/diffUtil'
  * `snapshotFrom` maps a component to the section's flat draft shape; pass the
  * same mapper used for the initial state.
  *
+ * After a save the page calls `acceptSaved` (the save response, not the effect),
+ * so a server-normalized value is adopted at once; see `acceptSaved` below.
+ *
  * `normalize` (optional, P1-4): for sections with list rows (VCS / Distribution)
  * the draft can hold UI-only junk — a blank/whitespace/incomplete row that the
  * request/diff projection drops. Dirty must be computed from that SAME cleaned
@@ -46,6 +49,8 @@ export function useSectionSnapshot<S>(
   reseed: () => void
   /** Re-base onto `latest` (after a 409 refetch) without touching the draft. */
   rebase: (latest: ComponentDetail) => void
+  /** Adopt the save response: the server may have normalized what was sent (e.g. named a new VCS root). */
+  acceptSaved: (saved: ComponentDetail) => void
 } {
   const [state, setState] = useState<S>(() => snapshotFrom(component))
   const snapshotRef = useRef<S>(state)
@@ -112,5 +117,19 @@ export function useSectionSnapshot<S>(
     bumpSnapshot((n) => n + 1)
   }
 
-  return { state, setState, snapshotRef, isDirty, reseed, rebase }
+  // Used after a successful save. A clean section was not sent, so the effect
+  // already follows the server and keeps any half-typed row; only a dirty section
+  // adopts the response, so server-set values (e.g. a new VCS Root's name) show.
+  function acceptSaved(saved: ComponentDetail) {
+    // A response for a component the user has left is not this section's baseline.
+    if (!isDirty || saved.id !== lastIdRef.current) return
+    const next = snapshotFrom(saved)
+    snapshotRef.current = next
+    // `state` is the draft that was sent; a newer one holds edits made while the
+    // save was pending, so it stays and reads dirty against the saved values.
+    if (!sameDraft(state, next)) setState((current) => (current === state ? next : current))
+    bumpSnapshot((n) => n + 1)
+  }
+
+  return { state, setState, snapshotRef, isDirty, reseed, rebase, acceptSaved }
 }
