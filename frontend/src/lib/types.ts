@@ -476,7 +476,7 @@ export interface ComponentCreateRequest {
   archived?: boolean
   testComponent?: boolean
   autoRelease?: boolean
-  // Omitted for an external component (always on there, the server rejects false).
+  // Never sent on create: CRS sets the opt-in (external is always on, internal starts off).
   generateVulnerabilityIssues?: boolean
   autoMerge?: boolean
   // Ordered multi-value lists on create. The CRS ComponentCreateRequest

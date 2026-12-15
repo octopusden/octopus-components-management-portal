@@ -126,6 +126,17 @@ describe('buildCreateRequest — clientCode (external-gated)', () => {
   })
 })
 
+describe('buildCreateRequest — vulnerability flags are never copied by a clone', () => {
+  it('a clone source with both flags set: autoMerge is false and no opt-in key is sent', () => {
+    const req = buildCreateRequest(
+      makeForm({ distributionExternal: false }),
+      makeSource({ autoMerge: true, generateVulnerabilityIssues: true, distributionExternal: false }),
+    )
+    expect(req.autoMerge).toBe(false)
+    expect('generateVulnerabilityIssues' in req).toBe(false)
+  })
+})
+
 describe('buildCreateRequest — autoRelease', () => {
   it('defaults to false from scratch and is NOT copied from a clone source', () => {
     expect(buildCreateRequest(makeForm({ name: 'svc-new' })).autoRelease).toBe(false)
@@ -139,15 +150,15 @@ describe('buildCreateRequest — autoRelease', () => {
 })
 
 describe('buildCreateRequest — generateVulnerabilityIssues + autoMerge', () => {
-  it('internal component: generateVulnerabilityIssues is omitted (server default false), autoMerge false', () => {
+  it('neither vulnerability flag is sent on create for an internal component; autoMerge is false', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: false }))
-    expect(req.generateVulnerabilityIssues).toBeUndefined()
+    expect('generateVulnerabilityIssues' in req).toBe(false)
     expect(req.autoMerge).toBe(false)
   })
 
-  it('external component: generateVulnerabilityIssues is sent true, never false', () => {
+  it('generateVulnerabilityIssues is never sent on create, even for an external component', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: true }))
-    expect(req.generateVulnerabilityIssues).toBe(true)
+    expect('generateVulnerabilityIssues' in req).toBe(false)
   })
 
   it('autoMerge is stripped when the field is hidden or readonly', () => {
