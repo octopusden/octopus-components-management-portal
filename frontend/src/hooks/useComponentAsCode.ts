@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 
 export type AsCodeMode = 'full' | 'resolved'
@@ -7,6 +8,15 @@ interface UseComponentAsCodeOptions {
   mode: AsCodeMode
   /** Concrete version for `mode: 'resolved'`. Ignored in full mode. */
   version?: string
+}
+
+/**
+ * Call after anything that changes the stored component: refetches the view on screen and
+ * drops the loaded views that are not, so switching to one never shows its old text.
+ */
+export function refreshComponentAsCode(queryClient: QueryClient, id: string) {
+  queryClient.removeQueries({ queryKey: ['component-as-code', id], type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey: ['component-as-code', id] })
 }
 
 /**
@@ -24,6 +34,13 @@ interface UseComponentAsCodeOptions {
 export function useComponentAsCode(id: string, { mode, version }: UseComponentAsCodeOptions) {
   const trimmedVersion = version?.trim() ?? ''
   const resolved = mode === 'resolved'
+  const queryClient = useQueryClient()
+  // Loaded views are kept while the tab is open and dropped when it closes, so reopening
+  // it never shows text from before an edit.
+  useEffect(
+    () => () => queryClient.removeQueries({ queryKey: ['component-as-code', id] }),
+    [queryClient, id],
+  )
   return useQuery({
     queryKey: ['component-as-code', id, resolved ? trimmedVersion : null],
     queryFn: () => {
@@ -33,8 +50,7 @@ export function useComponentAsCode(id: string, { mode, version }: UseComponentAs
       return api.getText(path)
     },
     enabled: !!id && (!resolved || trimmedVersion.length > 0),
-    // Never show text from before an edit: opening the tab always fetches.
+    // Opening the tab or switching the view always fetches.
     staleTime: 0,
-    gcTime: 0,
   })
 }
