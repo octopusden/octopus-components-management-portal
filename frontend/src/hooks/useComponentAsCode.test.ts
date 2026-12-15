@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 import { useUpdateComponent, useUpdateSupportedVersions } from './useComponent'
-import { useComponentAsCode } from './useComponentAsCode'
+import { useComponentAsCode, type AsCodeMode } from './useComponentAsCode'
 import { api, ApiError } from '../lib/api'
 
 vi.mock('../lib/api', async () => {
@@ -84,6 +84,48 @@ describe('useComponentAsCode', () => {
     const second = renderHook(() => useComponentAsCode('c1', { mode: 'full' }), { wrapper })
     expect(second.result.current.data).toBeUndefined()
     await waitFor(() => expect(second.result.current.data).toBe('two roots'))
+  })
+
+  it('switching back to a view already loaded shows its text at once', async () => {
+    mockApi.getText.mockImplementation(async (url) => (url.includes('version=') ? 'resolved' : 'full'))
+    const { result, rerender } = renderHook(
+      ({ mode }: { mode: AsCodeMode }) => useComponentAsCode('c1', { mode, version: '1.0' }),
+      { wrapper: makeWrapper(30_000), initialProps: { mode: 'full' as AsCodeMode } },
+    )
+    await waitFor(() => expect(result.current.data).toBe('full'))
+    rerender({ mode: 'resolved' })
+    await waitFor(() => expect(result.current.data).toBe('resolved'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    rerender({ mode: 'full' })
+    expect(result.current.data).toBe('full')
+  })
+
+  it('switching back after a save never shows the text from before it', async () => {
+    let saved = false
+    mockApi.getText.mockImplementation(async () => (saved ? 'two roots' : 'one root'))
+    mockApi.patch.mockImplementation(async () => {
+      saved = true
+      return {}
+    })
+    const { result, rerender } = renderHook(
+      ({ mode }: { mode: AsCodeMode }) => ({
+        code: useComponentAsCode('c1', { mode, version: '1.0' }),
+        save: useUpdateComponent('c1').mutateAsync as (request: unknown) => Promise<unknown>,
+      }),
+      { wrapper: makeWrapper(30_000), initialProps: { mode: 'full' as AsCodeMode } },
+    )
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    rerender({ mode: 'resolved' })
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    await act(async () => {
+      await result.current.save({})
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
+
+    rerender({ mode: 'full' })
+    expect(result.current.code.data).not.toBe('one root')
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
   })
 
   it.each([
