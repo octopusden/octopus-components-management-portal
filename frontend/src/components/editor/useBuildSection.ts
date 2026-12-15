@@ -44,6 +44,8 @@ export interface BuildSection {
   reset: () => void
   /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
   rebase: (latest: ComponentDetail) => void
+  /** Adopt the save response (server-normalized values); see useSectionSnapshot. */
+  acceptSaved: (saved: ComponentDetail) => void
 }
 
 /**
@@ -55,7 +57,7 @@ export interface BuildSection {
  * section is never clobbered by another section's `setQueryData`.
  */
 export function useBuildSection(component: ComponentDetail): BuildSection {
-  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(component, snapshotFrom)
+  const { state, setState, snapshotRef, isDirty, reseed, rebase, acceptSaved } = useSectionSnapshot(component, snapshotFrom)
   const [buildSystemTouched, setBuildSystemTouched] = useState(false)
 
   function set<K extends keyof BuildState>(field: K, value: BuildState[K]) {
@@ -134,5 +136,6 @@ export function useBuildSection(component: ComponentDetail): BuildSection {
     slice,
     reset,
     rebase,
+    acceptSaved,
   }
 }

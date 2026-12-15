@@ -631,15 +631,21 @@ function ComponentDetailEditor() {
         const saved = await updateMutation.mutateAsync(request)
         saveWarnings = saved?.warnings ?? []
         if (saved) baseVersionRef.current = { id: saved.id, version: saved.version }
-        // Re-baseline the General/Misc form to the SAVED (server-normalized) component.
-        // The GeneralTab re-hydration guard skips while the form is dirty/touched, so without
-        // an explicit reset here the form would stay dirty for the rest of the session and a
-        // later same-id refetch would never reflect a value CRS normalized on write. The
-        // section hooks re-seed themselves via their snapshot deep-equal; only the RHF form
-        // needs the nudge. (`if (saved)` keeps tests whose mutateAsync resolves undefined inert.)
+        // Re-baseline the General/Misc form and the five section hooks to the SAVED
+        // (server-normalized) component. The GeneralTab re-hydration guard skips while the
+        // form is dirty/touched, so without an explicit reset here the form would stay dirty
+        // for the rest of the session and a later same-id refetch would never reflect a value
+        // CRS normalized on write. A dirty section does not re-seed from the effect when the
+        // server value differs (e.g. a new VCS Root's name), so each takes the response
+        // explicitly via acceptSaved. (`if (saved)` keeps tests whose mutateAsync resolves undefined inert.)
         if (saved) {
           form.reset(mapComponentToForm(saved))
           form.clearErrors()
+          buildSection.acceptSaved(saved)
+          vcsSection.acceptSaved(saved)
+          distributionSection.acceptSaved(saved)
+          jiraSection.acceptSaved(saved)
+          escrowSection.acceptSaved(saved)
         }
       }
       // Supported-versions coverage persists via its OWN PUT (off the PATCH

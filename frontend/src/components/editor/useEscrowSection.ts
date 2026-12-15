@@ -63,10 +63,12 @@ export interface EscrowSection {
   reset: () => void
   /** Re-base the snapshot onto a refetched component after a 409, keeping the draft. */
   rebase: (latest: ComponentDetail) => void
+  /** Adopt the save response (server-normalized values); see useSectionSnapshot. */
+  acceptSaved: (saved: ComponentDetail) => void
 }
 
 export function useEscrowSection(component: ComponentDetail, visibilities: EscrowVisibilities): EscrowSection {
-  const { state, setState, snapshotRef, isDirty, reseed, rebase } = useSectionSnapshot(component, snapshotFrom)
+  const { state, setState, snapshotRef, isDirty, reseed, rebase, acceptSaved } = useSectionSnapshot(component, snapshotFrom)
 
   const set = <K extends keyof EscrowState>(field: K, value: EscrowState[K]) =>
     setState((p) => ({ ...p, [field]: value }))
@@ -150,5 +152,5 @@ export function useEscrowSection(component: ComponentDetail, visibilities: Escro
     },
   }
 
-  return { state, set, parsedRequiredTools, slice, reset, rebase }
+  return { state, set, parsedRequiredTools, slice, reset, rebase, acceptSaved }
 }
