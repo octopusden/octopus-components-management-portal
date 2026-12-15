@@ -121,7 +121,8 @@ export function useSectionSnapshot<S>(
   // already follows the server and keeps any half-typed row; only a dirty section
   // adopts the response, so server-set values (e.g. a new VCS Root's name) show.
   function acceptSaved(saved: ComponentDetail) {
-    if (!isDirty) return
+    // A response for a component the user has left is not this section's baseline.
+    if (!isDirty || saved.id !== lastIdRef.current) return
     const next = snapshotFrom(saved)
     snapshotRef.current = next
     // `state` is the draft that was sent; a newer one holds edits made while the
