@@ -30,8 +30,7 @@ export interface FieldVisibilities {
   solution: FieldVisibility
   // `autoRelease`: dirty-gated and value-compared; hidden/readonly is stripped.
   autoRelease: FieldVisibility
-  // `autoMerge`: same contract as `autoRelease`. `generateVulnerabilityIssues` has no field-config
-  // entry: it is gated by `external` instead (see BuildUpdateRequestParams).
+  // `autoMerge`: same contract as `autoRelease`.
   autoMerge: FieldVisibility
   // `generateVulnerabilityIssues` has its own field-config entry (CRS): gates the opt-in the same way.
   generateVulnerabilityIssues: FieldVisibility
