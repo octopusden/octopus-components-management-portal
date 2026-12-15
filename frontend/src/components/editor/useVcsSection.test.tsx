@@ -242,6 +242,20 @@ describe('useVcsSection acceptSaved (save response)', () => {
     expect(result.current.slice.isDirty).toBe(false)
   })
 
+  it('keeps an edit made while the save was pending', () => {
+    const initial = makeComponent()
+    const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
+    act(() => result.current.updateEntry(0, 'branch', 'develop'))
+    // The save runs with the section as it was when the user confirmed.
+    const submitted = result.current
+    act(() => result.current.updateEntry(0, 'branch', 'feature'))
+
+    act(() => submitted.acceptSaved(makeComponent({ version: 6 }, root('release'))))
+    expect(result.current.entries[0]?.branch).toBe('feature')
+    expect(result.current.slice.isDirty).toBe(true)
+    expect(result.current.slice.diff).toMatchObject([{ oldValue: 'release', newValue: 'feature' }])
+  })
+
   it('a clean section keeps a blank, path-less row the user is typing', () => {
     const initial = makeComponent()
     const { result } = renderHook(() => useVcsSection(initial), { wrapper: wrapper() })
