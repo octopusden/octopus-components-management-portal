@@ -152,6 +152,10 @@ import { usePortalLinks, usePortalConfig } from '../hooks/useInfo'
 import { useSupportedGroups } from '../hooks/useSupportedGroups'
 import { useFieldConfigEntry } from '../hooks/useFieldConfig'
 import { GeneralTab } from '../components/editor/GeneralTab'
+import type { GeneralFormValues } from '../components/editor/GeneralTab'
+import type { UseFormReturn } from 'react-hook-form'
+
+type ClassificationProp = { setExternal: (v: boolean) => void }
 import { TooltipProvider } from '../components/ui/tooltip'
 import { CANNOT_EDIT_TITLE } from '../components/editor/editPermission'
 import { useAdminMode } from '../lib/adminModeStore'
@@ -1401,6 +1405,67 @@ describe('ComponentDetailPage — solution flag dirty-gate', () => {
 // A first load seeds the form with setValue (no reset), so the form default stays false.
 // Turning a seeded `true` switch off lands back on that default: RHF reports it touched
 // but not dirty, and the change must still reach the PATCH.
+// Classification External and the Vulnerabilities opt-in travel together: turning External on
+// keeps the opt-in out of the PATCH, turning it off always sends the opt-in (CRS turns the
+// stored value to the request's value when a component becomes internal).
+describe('ComponentDetailPage — External with generateVulnerabilityIssues', () => {
+  function stubClassification(actions: { label: string; run: (f: UseFormReturn<GeneralFormValues>, c: ClassificationProp) => void }[]) {
+    vi.mocked(GeneralTab).mockImplementation(({ component, form, classification }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'div',
+        null,
+        ...actions.map((a) =>
+          React.createElement('button', { key: a.label, 'data-testid': a.label, onClick: () => a.run(form, classification as ClassificationProp) }, a.label),
+        ),
+      )
+    })
+  }
+
+  it('External ON with the opt-in dirty: PATCH sets distributionExternal and omits the opt-in', async () => {
+    stubClassification([
+      { label: 'gen-on', run: (f) => f.setValue('generateVulnerabilityIssues', true, { shouldDirty: true, shouldTouch: true }) },
+      { label: 'ext-on', run: (_f, c) => c.setExternal(true) },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: false, generateVulnerabilityIssues: false }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('gen-on'))
+    fireEvent.click(screen.getByTestId('ext-on'))
+    await clickSaveAndConfirm()
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
+    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
+    expect(payload.distributionExternal).toBe(true)
+    expect(payload.generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('External OFF for a component external at load: PATCH carries the opt-in false', async () => {
+    stubClassification([
+      {
+        label: 'ext-off',
+        // What the page does when the user turns External off: the opt-in resets to Off, dirty.
+        run: (_f, c) => c.setExternal(false),
+      },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: true, generateVulnerabilityIssues: true }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('ext-off'))
+    await clickSaveAndConfirm()
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
+    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
+    expect(payload.distributionExternal).toBe(false)
+    expect(payload.generateVulnerabilityIssues).toBe(false)
+  })
+})
+
 describe('ComponentDetailPage — switching a seeded flag off is sent', () => {
   it.each(['autoRelease', 'solution'] as const)('%s: server true → off → PATCH carries false', async (field) => {
     vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {

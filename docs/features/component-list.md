@@ -42,7 +42,7 @@ Values never add controls to the bar: every value shows as a removable chip unde
 | **Parent component** | `?parentComponentName=…` | text | parent-join eq on key |
 | **Can be parent** | `?canBeParent=true\|false` | tri-state | scalar eq |
 | **Auto release** | `?autoRelease=true\|false` | tri-state | scalar eq |
-| **Generate vulnerability issues** | `?generateVulnerabilityIssues=true\|false` | tri-state | scalar eq |
+| **Generate Vulnerability Issues** | `?generateVulnerabilityIssues=true\|false` | tri-state | scalar eq on the effective value: an external component counts as `true`, so `false` lists only internal components without the opt-in |
 | **Automatic merge** | `?autoMerge=true\|false` | tri-state | scalar eq |
 | **Group key** | `?groupKey=…` | text | group-join eq on `groupKey` |
 | **Release manager** | `?releaseManager=…` (CSV, OR semantics) | `MultiSelectFilter` populated from `GET /components/meta/release-managers` via [`useReleaseManagers`](../../frontend/src/hooks/useReleaseManagers.ts) | child-collection join + `IN (...)` on `component_release_managers.username` |

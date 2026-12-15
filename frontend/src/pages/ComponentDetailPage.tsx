@@ -289,6 +289,7 @@ function ComponentDetailEditor() {
   const { entry: canBeParentFc } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseFc } = useFieldConfigEntry('component.autoRelease')
   const { entry: autoMergeFc } = useFieldConfigEntry('component.autoMerge')
+  const { entry: generateVulnerabilityIssuesFc } = useFieldConfigEntry('component.generateVulnerabilityIssues')
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -429,6 +430,16 @@ function ComponentDetailEditor() {
   const supportedVersionsSection = useSupportedVersionsSection(shell.id)
 
   // ── General/Misc slice (RHF touched-not-dirty gate, preserved verbatim) ──
+  // Turning Classification External OFF on a component that was external at load: the opt-in
+  // reads Off (dirty) for the now-internal component, so the user can turn it on again. Turning it
+  // back ON keeps the opt-in out of the request (the server holds it On).
+  function setExternalWithOptIn(v: boolean) {
+    distributionSection.setExternal(v)
+    if (!v && (component?.distributionExternal ?? false)) {
+      form.setValue('generateVulnerabilityIssues', false, { shouldDirty: true, shouldTouch: true })
+    }
+  }
+
   function buildPatchRequest() {
     if (!component) return null
     return buildUpdateRequest({
@@ -454,6 +465,10 @@ function ComponentDetailEditor() {
           autoMergeFc.visibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoMerge', user) ? 'editable' : 'readonly',
+        generateVulnerabilityIssues:
+          generateVulnerabilityIssuesFc.visibility === 'hidden'
+            ? 'hidden'
+            : isFieldEditableFor(fieldConfigData, 'component.generateVulnerabilityIssues', user) ? 'editable' : 'readonly',
       },
       external: distributionSection.state.external,
       dirtyFields: {
@@ -1223,7 +1238,10 @@ function ComponentDetailEditor() {
                   { value: 'vcs', label: 'VCS', count: vcsCount },
                   { value: 'jira', label: 'Jira', count: br?.jira ? 1 : 0 },
                   ...(autoReleaseFc.visibility !== 'hidden' ? [{ value: 'release-process', label: 'Release Process' }] : []),
-                  { value: 'vulnerabilities', label: 'Vulnerabilities' },
+                  // The tab shows while at least one of its fields is visible.
+                  ...(generateVulnerabilityIssuesFc.visibility !== 'hidden' || autoMergeFc.visibility !== 'hidden'
+                    ? [{ value: 'vulnerabilities', label: 'Vulnerabilities' }]
+                    : []),
                   { value: 'escrow', label: 'Escrow', count: br?.escrow ? 1 : 0 },
                   { value: 'documentation', label: 'Documentation', count: docsCount },
                 ],
@@ -1291,7 +1309,7 @@ function ComponentDetailEditor() {
                     explicit: distributionSection.state.explicit,
                     external: distributionSection.state.external,
                     setExplicit: distributionSection.setExplicit,
-                    setExternal: distributionSection.setExternal,
+                    setExternal: setExternalWithOptIn,
                   }}
                 />
               </EditSurface>

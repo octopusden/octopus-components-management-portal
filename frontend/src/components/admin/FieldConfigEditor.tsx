@@ -48,6 +48,7 @@ const CATALOG: CatalogRow[] = [
   { section: 'component', fieldName: 'canBeParent',         label: 'canBeParent'         },
   { section: 'component', fieldName: 'autoRelease',         label: 'autoRelease'         },
   { section: 'component', fieldName: 'autoMerge',           label: 'autoMerge'           },
+  { section: 'component', fieldName: 'generateVulnerabilityIssues', label: 'generateVulnerabilityIssues' },
   { section: 'component', fieldName: 'groupKey',            label: 'groupKey', locked: true },
   { section: 'component', fieldName: 'distributionExplicit', label: 'distributionExplicit' },
   { section: 'component', fieldName: 'distributionExternal', label: 'distributionExternal' },

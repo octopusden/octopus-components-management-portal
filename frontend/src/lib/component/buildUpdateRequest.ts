@@ -33,6 +33,8 @@ export interface FieldVisibilities {
   // `autoMerge`: same contract as `autoRelease`. `generateVulnerabilityIssues` has no field-config
   // entry: it is gated by `external` instead (see BuildUpdateRequestParams).
   autoMerge: FieldVisibility
+  // `generateVulnerabilityIssues` has its own field-config entry (CRS): gates the opt-in the same way.
+  generateVulnerabilityIssues: FieldVisibility
 }
 
 // Subset of RHF `formState.dirtyFields` that drives clear/omit/REPLACE
@@ -85,9 +87,10 @@ export interface BuildUpdateRequestParams {
   values: GeneralFormValues
   visibilities: FieldVisibilities
   dirtyFields: DirtyFlags
-  /** The component is external (distributionExternal). An external component is always on for
-   *  generateVulnerabilityIssues, and the server rejects false, so it is never sent. */
-  external?: boolean
+  /** The component is external after this edit (the Classification External switch). An external
+   *  component is always on for generateVulnerabilityIssues and the server rejects false, so the
+   *  opt-in is not sent while external. Leaving External always sends it (see buildUpdateRequest). */
+  external: boolean
 }
 
 // Pure mapping from form state + server snapshot to a CRS v4
@@ -103,7 +106,7 @@ export interface BuildUpdateRequestParams {
 //     before useEffect mirrors server state. Without the dirtyFields gate
 //     a fast Save would wipe stored data with form defaults.
 export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentUpdateRequest {
-  const { component, values, visibilities, dirtyFields, external = false } = params
+  const { component, values, visibilities, dirtyFields, external } = params
 
   // Multi-value system membership: trim, drop blanks, keep-first dedupe
   // (mirrors labels + the server-side canonicalization).
@@ -183,6 +186,10 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
   const generateChanged =
     dirtyFields.generateVulnerabilityIssues === true &&
     (values.generateVulnerabilityIssues ?? false) !== (component.generateVulnerabilityIssues ?? false)
+  // A component leaving External becomes internal: the server sets its stored opt-in to the request's
+  // value (false if none), and the response's effective value was true, so the opt-in is always sent.
+  const leavingExternal = (component.distributionExternal ?? false) && !external
+  const generateEditable = visibilities.generateVulnerabilityIssues === 'editable'
   const testComponentChanged = (values.testComponent ?? false) !== (component.testComponent ?? false)
   // Clearing a parent needs the explicit clearParent flag — `parentComponentName:
   // null` reads as "don't touch" server-side. Fires only on non-empty → empty.
@@ -220,7 +227,10 @@ export function buildUpdateRequest(params: BuildUpdateRequestParams): ComponentU
     archived: archivedChanged ? values.archived : undefined,
     testComponent: testComponentChanged ? values.testComponent : undefined,
     autoRelease: autoReleaseChanged ? values.autoRelease : undefined,
-    generateVulnerabilityIssues: !external && generateChanged ? values.generateVulnerabilityIssues : undefined,
+    generateVulnerabilityIssues:
+      generateEditable && (leavingExternal || (!external && generateChanged))
+        ? values.generateVulnerabilityIssues
+        : undefined,
     autoMerge: autoMergeChanged ? values.autoMerge : undefined,
     parentComponentName,
     clearParent: clearParent ? true : undefined,

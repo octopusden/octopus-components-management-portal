@@ -139,15 +139,15 @@ describe('buildCreateRequest — autoRelease', () => {
 })
 
 describe('buildCreateRequest — generateVulnerabilityIssues + autoMerge', () => {
-  it('internal component: generateVulnerabilityIssues is sent false, autoMerge false', () => {
+  it('internal component: generateVulnerabilityIssues is omitted (server default false), autoMerge false', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: false }))
-    expect(req.generateVulnerabilityIssues).toBe(false)
+    expect(req.generateVulnerabilityIssues).toBeUndefined()
     expect(req.autoMerge).toBe(false)
   })
 
-  it('external component: generateVulnerabilityIssues is never sent false', () => {
+  it('external component: generateVulnerabilityIssues is sent true, never false', () => {
     const req = buildCreateRequest(makeForm({ distributionExternal: true }))
-    expect(req.generateVulnerabilityIssues).toBeUndefined()
+    expect(req.generateVulnerabilityIssues).toBe(true)
   })
 
   it('autoMerge is stripped when the field is hidden or readonly', () => {

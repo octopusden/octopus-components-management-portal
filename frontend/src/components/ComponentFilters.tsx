@@ -468,6 +468,9 @@ export function ComponentFilters({
   // A field's effective search placement; `'None'` hides the control entirely.
   const place = (path: string, entry: FieldConfigEntry): Searchable =>
     searchabilityFor(path, entry)
+  // A field-config hidden field has no filter at all.
+  const hiddenPlace = (entry: FieldConfigEntry, p: Searchable): Searchable =>
+    entry.visibility === 'hidden' ? 'None' : p
   const systemPlace = place('component.system', systemEntry)
   const buildSystemPlace = place('buildSystem', buildSystemEntry)
   const labelsPlace = place('component.labels', labelsFilterEntry)
@@ -609,13 +612,13 @@ export function ComponentFilters({
       editor: tri('autoRelease', 'Auto release'),
     },
     {
-      id: 'generateVulnerabilityIssues', label: 'Generate vulnerability issues', group: 'Structure', place: place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry),
+      id: 'generateVulnerabilityIssues', label: 'Generate Vulnerability Issues', group: 'Structure', place: hiddenPlace(generateVulnerabilityIssuesEntry, place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry)),
       active: filter.generateVulnerabilityIssues !== undefined, cleared: { generateVulnerabilityIssues: undefined },
-      control: tri('generateVulnerabilityIssues', 'Generate vulnerability issues'),
-      editor: tri('generateVulnerabilityIssues', 'Generate vulnerability issues'),
+      control: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
+      editor: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
     },
     {
-      id: 'autoMerge', label: 'Automatic merge', group: 'Structure', place: place('component.autoMerge', autoMergeEntry),
+      id: 'autoMerge', label: 'Automatic merge', group: 'Structure', place: hiddenPlace(autoMergeEntry, place('component.autoMerge', autoMergeEntry)),
       active: filter.autoMerge !== undefined, cleared: { autoMerge: undefined },
       control: tri('autoMerge', 'Automatic merge'),
       editor: tri('autoMerge', 'Automatic merge'),

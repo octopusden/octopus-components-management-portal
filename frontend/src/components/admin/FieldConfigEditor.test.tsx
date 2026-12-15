@@ -86,7 +86,7 @@ describe('FieldConfigEditor — catalog rows', () => {
       'clientCode', 'groupId', 'distributionExplicit', 'distributionExternal', 'releasesInDefaultBranch',
       'copyright', 'releaseManager', 'securityChampion', 'jiraDisplayName', 'jiraHotfixVersionFormat', 'vcsExternalRegistry',
       'buildSystem', 'javaVersion', 'gradleVersion',
-      'parentComponentName', 'canBeParent', 'autoRelease', 'autoMerge', 'groupKey', 'projectKey', 'technical',
+      'parentComponentName', 'canBeParent', 'autoRelease', 'autoMerge', 'generateVulnerabilityIssues', 'groupKey', 'projectKey', 'technical',
       'vcsPath', 'branch',
     ]
     for (const field of fields) {

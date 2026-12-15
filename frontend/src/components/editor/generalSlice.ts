@@ -71,7 +71,10 @@ function priorValueFor(component: ComponentDetail, key: string): unknown {
     case 'archived': return component.archived
     case 'testComponent': return component.testComponent ?? false
     case 'autoRelease': return component.autoRelease ?? false
-    case 'generateVulnerabilityIssues': return component.generateVulnerabilityIssues ?? false
+    // A component that was external at load reads On (external): leaving External sends the
+    // opt-in, so Review shows On (external) -> Off/On and the slice is dirty even when equal.
+    case 'generateVulnerabilityIssues':
+      return component.distributionExternal ? 'On (external)' : (component.generateVulnerabilityIssues ?? false)
     case 'autoMerge': return component.autoMerge ?? false
     case 'parentComponentName': return component.parentComponentName
     case 'canBeParent': return component.canBeParent ?? false

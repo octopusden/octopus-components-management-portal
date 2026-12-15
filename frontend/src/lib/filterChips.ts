@@ -33,7 +33,7 @@ const FIELD_LABELS: Partial<Record<keyof ComponentFilter, string>> = {
   canBeParent: 'Can be parent',
   solution: 'Solution',
   autoRelease: 'Auto release',
-  generateVulnerabilityIssues: 'Generate vulnerability issues',
+  generateVulnerabilityIssues: 'Generate Vulnerability Issues',
   autoMerge: 'Automatic merge',
   jiraTechnical: 'Jira technical',
   distributionExplicit: 'Distribution explicit',
