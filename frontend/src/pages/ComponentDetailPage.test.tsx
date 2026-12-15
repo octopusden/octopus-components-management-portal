@@ -1523,6 +1523,24 @@ describe('ComponentDetailPage — the page form is loaded whatever tab opens fir
     expect(screen.getByRole('switch', { name: /generate vulnerability issues/i }).getAttribute('aria-checked')).toBe('true')
   })
 
+  it('component A to B while on Vulnerabilities: B shows its own stored flags, not A\'s', async () => {
+    realVulnerabilityTab.enabled = true
+    const a = { ...baseComponent, autoMerge: true, autoReleaseNoImpact: false, generateVulnerabilityIssues: false }
+    const b = { ...baseComponent, id: 'comp-2', name: 'other', autoMerge: false, autoReleaseNoImpact: true, generateVulnerabilityIssues: true }
+    // Opened on As Code, so the page (not GeneralTab) hydrates A's form.
+    const { router } = renderPage(a, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']), { initialEntry: '/components/comp-1?tab=as-code&line=1' })
+    await userEvent.click(screen.getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('true')
+
+    mockedUseComponent.mockReturnValue({ data: b, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
+    await act(async () => { await router.navigate('/components/comp-2') })
+
+    expect(screen.getByRole('tab', { name: /vulnerabilities/i }).getAttribute('data-state')).toBe('active')
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('switch', { name: /automatic release of no-impact fixes/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /generate vulnerability issues/i }).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('the Vulnerabilities tab selected when its fields all hide: the page falls back to General', async () => {
     const { router } = renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
     const sidebar = () => screen.getAllByRole('tablist')[0]!

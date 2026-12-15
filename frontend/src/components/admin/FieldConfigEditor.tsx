@@ -32,6 +32,8 @@ interface CatalogRow {
   label: string
   /** Locked rows are mandatory server-side: visibility=editable, required=true. */
   locked?: boolean
+  /** Opt-in rows: an entry the config omits means hidden (the field is not enabled on that registry). */
+  hiddenWhenAbsent?: boolean
 }
 
 const CATALOG: CatalogRow[] = [
@@ -47,9 +49,9 @@ const CATALOG: CatalogRow[] = [
   { section: 'component', fieldName: 'parentComponentName', label: 'parentComponentName' },
   { section: 'component', fieldName: 'canBeParent',         label: 'canBeParent'         },
   { section: 'component', fieldName: 'autoRelease',         label: 'autoRelease'         },
-  { section: 'component', fieldName: 'autoMerge',           label: 'autoMerge'           },
-  { section: 'component', fieldName: 'generateVulnerabilityIssues', label: 'generateVulnerabilityIssues' },
-  { section: 'component', fieldName: 'autoReleaseNoImpact', label: 'autoReleaseNoImpact' },
+  { section: 'component', fieldName: 'autoMerge',           label: 'autoMerge',           hiddenWhenAbsent: true },
+  { section: 'component', fieldName: 'generateVulnerabilityIssues', label: 'generateVulnerabilityIssues', hiddenWhenAbsent: true },
+  { section: 'component', fieldName: 'autoReleaseNoImpact', label: 'autoReleaseNoImpact', hiddenWhenAbsent: true },
   { section: 'component', fieldName: 'groupKey',            label: 'groupKey', locked: true },
   { section: 'component', fieldName: 'distributionExplicit', label: 'distributionExplicit' },
   { section: 'component', fieldName: 'distributionExternal', label: 'distributionExternal' },
@@ -123,7 +125,7 @@ function readEntry(data: Record<string, unknown>, row: CatalogRow): RowView {
   }
 
   return {
-    visibility: entry?.visibility ?? 'editable',
+    visibility: entry?.visibility ?? (row.hiddenWhenAbsent ? 'hidden' : 'editable'),
     required: entry?.required ?? false,
     defaultValue: entry?.defaultValue ?? '',
     description: entry?.description ?? '',

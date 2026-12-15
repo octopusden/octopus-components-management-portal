@@ -101,6 +101,15 @@ describe('FieldConfigEditor — catalog rows', () => {
 })
 
 describe('FieldConfigEditor — effective values (read-only display)', () => {
+  it('an opt-in vulnerability field the config omits (older CRS) shows hidden, like the editor and filters', () => {
+    renderEditor({ component: { displayName: { visibility: 'editable' } } })
+    expect(screen.getByTestId('component.generateVulnerabilityIssues-visibility').getAttribute('data-visibility')).toBe('hidden')
+    expect(screen.getByTestId('component.autoMerge-visibility').getAttribute('data-visibility')).toBe('hidden')
+    expect(screen.getByTestId('component.autoReleaseNoImpact-visibility').getAttribute('data-visibility')).toBe('hidden')
+    // A legacy row the config omits keeps the editable default.
+    expect(screen.getByTestId('component.displayName-visibility').getAttribute('data-visibility')).toBe('editable')
+  })
+
   it('locked rows force visibility=editable + required=true regardless of stored config', () => {
     renderEditor({
       component: {
