@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { refreshComponentAsCode } from './useComponentAsCode'
 import type {
   ComponentCreateRequest,
   ComponentDetail,
@@ -44,6 +45,7 @@ export function useUpdateComponent(id: string) {
       // refetch the override baseline so OverridesDraftProvider re-seeds from the
       // authoritative server state after save (full-set-replace baseline freshness).
       queryClient.invalidateQueries({ queryKey: ['field-overrides', id] })
+      refreshComponentAsCode(queryClient, id)
     },
   })
 }
@@ -99,6 +101,7 @@ function invalidateOverrideAndComponent(
 ) {
   queryClient.invalidateQueries({ queryKey: ['field-overrides', componentId] })
   queryClient.invalidateQueries({ queryKey: ['component', componentId] })
+  refreshComponentAsCode(queryClient, componentId)
 }
 
 // Supported versions (coverage) — ADR-018 layer 1. GET reports `{all, ranges, warnings}`; the PUT

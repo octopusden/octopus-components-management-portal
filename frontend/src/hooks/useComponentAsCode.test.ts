@@ -1,21 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
-import { useComponentAsCode } from './useComponentAsCode'
+import { useUpdateComponent, useUpdateSupportedVersions } from './useComponent'
+import { useComponentAsCode, type AsCodeMode } from './useComponentAsCode'
 import { api, ApiError } from '../lib/api'
 
 vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
   return {
     ...actual,
-    api: { getText: vi.fn() },
+    api: { getText: vi.fn(), patch: vi.fn(), put: vi.fn() },
   }
 })
 const mockApi = vi.mocked(api)
 
-function makeWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function makeWrapper(staleTime = 0) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } })
   return ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children)
 }
@@ -70,5 +71,99 @@ describe('useComponentAsCode', () => {
     )
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect((result.current.error as ApiError).status).toBe(404)
+  })
+
+  it('reopening the tab never shows the previous text', async () => {
+    const wrapper = makeWrapper(30_000)
+    mockApi.getText.mockResolvedValueOnce('one root').mockResolvedValueOnce('two roots')
+    const first = renderHook(() => useComponentAsCode('c1', { mode: 'full' }), { wrapper })
+    await waitFor(() => expect(first.result.current.data).toBe('one root'))
+    first.unmount()
+    await new Promise((r) => setTimeout(r, 20))
+
+    const second = renderHook(() => useComponentAsCode('c1', { mode: 'full' }), { wrapper })
+    expect(second.result.current.data).toBeUndefined()
+    await waitFor(() => expect(second.result.current.data).toBe('two roots'))
+  })
+
+  it('switching back to a view already loaded shows its text at once', async () => {
+    mockApi.getText.mockImplementation(async (url) => (url.includes('version=') ? 'resolved' : 'full'))
+    const { result, rerender } = renderHook(
+      ({ mode }: { mode: AsCodeMode }) => useComponentAsCode('c1', { mode, version: '1.0' }),
+      { wrapper: makeWrapper(30_000), initialProps: { mode: 'full' as AsCodeMode } },
+    )
+    await waitFor(() => expect(result.current.data).toBe('full'))
+    rerender({ mode: 'resolved' })
+    await waitFor(() => expect(result.current.data).toBe('resolved'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    rerender({ mode: 'full' })
+    expect(result.current.data).toBe('full')
+    await waitFor(() => expect(mockApi.getText).toHaveBeenCalledTimes(3))
+  })
+
+  it('switching back after a save never shows the text from before it', async () => {
+    let saved = false
+    mockApi.getText.mockImplementation(async () => (saved ? 'two roots' : 'one root'))
+    mockApi.patch.mockImplementation(async () => {
+      saved = true
+      return {}
+    })
+    const { result, rerender } = renderHook(
+      ({ mode }: { mode: AsCodeMode }) => ({
+        code: useComponentAsCode('c1', { mode, version: '1.0' }),
+        save: useUpdateComponent('c1').mutateAsync as (request: unknown) => Promise<unknown>,
+      }),
+      { wrapper: makeWrapper(30_000), initialProps: { mode: 'full' as AsCodeMode } },
+    )
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    rerender({ mode: 'resolved' })
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    await act(async () => {
+      await result.current.save({})
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
+
+    rerender({ mode: 'full' })
+    expect(result.current.code.data).not.toBe('one root')
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
+  })
+
+  it('a save while the first request is in flight never ends on the text from before it', async () => {
+    let answerFirst: (text: string) => void = () => {}
+    mockApi.getText
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue('two roots')
+    mockApi.patch.mockResolvedValue({})
+    const { result } = renderHook(
+      () => ({
+        code: useComponentAsCode('c1', { mode: 'full' }),
+        save: useUpdateComponent('c1').mutateAsync as (request: unknown) => Promise<unknown>,
+      }),
+      { wrapper: makeWrapper(30_000) },
+    )
+    await act(async () => {
+      await result.current.save({})
+      answerFirst('one root')
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
+  })
+
+  it.each([
+    ['component save', () => useUpdateComponent('c1').mutateAsync, {}],
+    ['supported-versions save', () => useUpdateSupportedVersions('c1').mutateAsync, {}],
+  ])('an open tab refetches after a %s', async (_name, useMutate, body) => {
+    mockApi.getText.mockResolvedValueOnce('one root').mockResolvedValueOnce('two roots')
+    mockApi.patch.mockResolvedValue({})
+    mockApi.put.mockResolvedValue({})
+    const { result } = renderHook(
+      () => ({ code: useComponentAsCode('c1', { mode: 'full' }), mutate: useMutate() }),
+      { wrapper: makeWrapper(30_000) },
+    )
+    await waitFor(() => expect(result.current.code.data).toBe('one root'))
+    await act(async () => {
+      await (result.current.mutate as (request: unknown) => Promise<unknown>)(body)
+    })
+    await waitFor(() => expect(result.current.code.data).toBe('two roots'))
   })
 })
