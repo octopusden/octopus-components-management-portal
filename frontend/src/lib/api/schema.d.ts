@@ -1723,7 +1723,9 @@ export interface components {
         ComponentCreateRequest: {
             archived?: boolean;
             artifactIds?: components["schemas"]["ArtifactIdRequest"][];
+            autoMerge?: boolean;
             autoRelease?: boolean;
+            autoReleaseNoImpact?: boolean;
             baseConfiguration: components["schemas"]["BaseConfigurationRequest"];
             canBeParent?: boolean;
             /** @description Optional free-text comment describing the change; recorded on the audit row. */
@@ -1735,6 +1737,7 @@ export interface components {
             distributionExplicit?: boolean;
             distributionExternal?: boolean;
             docs?: components["schemas"]["DocLinkRequest"][];
+            generateVulnerabilityIssues?: boolean;
             group?: components["schemas"]["ComponentGroupRequest"];
             jiraDisplayName?: string;
             jiraHotfixVersionFormat?: string;
@@ -1762,7 +1765,9 @@ export interface components {
         ComponentDetailResponse: {
             archived: boolean;
             artifactIds: components["schemas"]["ArtifactIdResponse"][];
+            autoMerge: boolean;
             autoRelease: boolean;
+            autoReleaseNoImpact: boolean;
             canBeParent: boolean;
             canEdit?: boolean;
             clientCode?: string;
@@ -1775,6 +1780,7 @@ export interface components {
             distributionExplicit?: boolean;
             distributionExternal?: boolean;
             docs: components["schemas"]["DocLinkResponse"][];
+            generateVulnerabilityIssues: boolean;
             group?: components["schemas"]["ComponentGroupResponse"];
             /** Format: uuid */
             id: string;
@@ -1864,11 +1870,14 @@ export interface components {
         };
         ComponentSummaryResponse: {
             archived: boolean;
+            autoMerge: boolean;
             autoRelease: boolean;
+            autoReleaseNoImpact: boolean;
             buildSystem?: string;
             canBeParent: boolean;
             componentOwner?: string;
             displayName?: string;
+            generateVulnerabilityIssues: boolean;
             /** Format: uuid */
             id: string;
             javaVersion?: string;
@@ -1934,7 +1943,9 @@ export interface components {
         ComponentUpdateRequest: {
             archived?: boolean;
             artifactIds?: components["schemas"]["ArtifactIdRequest"][];
+            autoMerge?: boolean;
             autoRelease?: boolean;
+            autoReleaseNoImpact?: boolean;
             baseConfiguration?: components["schemas"]["BaseConfigurationRequest"];
             canBeParent?: boolean;
             /** @description Optional free-text comment describing the change; recorded on the audit row. */
@@ -1949,6 +1960,7 @@ export interface components {
             distributionExternal?: boolean;
             docs?: components["schemas"]["DocLinkRequest"][];
             fieldOverrides?: components["schemas"]["FieldOverrideUpsertRequest"][];
+            generateVulnerabilityIssues?: boolean;
             group?: components["schemas"]["ComponentGroupRequest"];
             jiraDisplayName?: string;
             jiraHotfixVersionFormat?: string;
@@ -5214,7 +5226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": Record<string, never>;
+                    "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not Found */
@@ -8102,7 +8114,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": Record<string, never>;
+                    "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description The template is unknown, failed or removed. */
@@ -8196,6 +8208,9 @@ export interface operations {
                 archived?: boolean;
                 testComponent?: boolean;
                 autoRelease?: boolean;
+                autoMerge?: boolean;
+                autoReleaseNoImpact?: boolean;
+                generateVulnerabilityIssues?: boolean;
                 search?: string;
                 owner?: string[];
                 releaseManager?: string[];

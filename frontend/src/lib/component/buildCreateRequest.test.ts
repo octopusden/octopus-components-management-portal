@@ -126,6 +126,18 @@ describe('buildCreateRequest — clientCode (external-gated)', () => {
   })
 })
 
+describe('buildCreateRequest — vulnerability flags are never copied by a clone', () => {
+  it('a clone source with both flags set: autoMerge is false and no opt-in key is sent', () => {
+    const req = buildCreateRequest(
+      makeForm({ distributionExternal: false }),
+      makeSource({ autoMerge: true, generateVulnerabilityIssues: true, autoReleaseNoImpact: true, distributionExternal: false }),
+    )
+    expect('autoMerge' in req).toBe(false)
+    expect('generateVulnerabilityIssues' in req).toBe(false)
+    expect('autoReleaseNoImpact' in req).toBe(false)
+  })
+})
+
 describe('buildCreateRequest — autoRelease', () => {
   it('defaults to false from scratch and is NOT copied from a clone source', () => {
     expect(buildCreateRequest(makeForm({ name: 'svc-new' })).autoRelease).toBe(false)
@@ -135,6 +147,25 @@ describe('buildCreateRequest — autoRelease', () => {
   it('is stripped when the field is hidden or readonly (not editable)', () => {
     const req = buildCreateRequest(makeForm({ name: 'svc-new' }), undefined, (field) => field !== 'autoRelease')
     expect('autoRelease' in req).toBe(false)
+  })
+})
+
+describe('buildCreateRequest — generateVulnerabilityIssues + autoMerge', () => {
+  it('neither vulnerability flag is sent on create for an internal component', () => {
+    const req = buildCreateRequest(makeForm({ distributionExternal: false }))
+    expect('generateVulnerabilityIssues' in req).toBe(false)
+    expect('autoMerge' in req).toBe(false)
+  })
+
+  it('neither vulnerability flag is sent on create, even for an external component', () => {
+    const req = buildCreateRequest(makeForm({ distributionExternal: true }))
+    expect('generateVulnerabilityIssues' in req).toBe(false)
+    expect('autoMerge' in req).toBe(false)
+  })
+
+  it('autoMerge is stripped when the field is hidden or readonly', () => {
+    const req = buildCreateRequest(makeForm({ name: 'svc-new' }), undefined, (field) => field !== 'autoMerge')
+    expect('autoMerge' in req).toBe(false)
   })
 })
 

@@ -255,6 +255,32 @@ export function useFieldVisibility(fieldPath: string): FieldVisibility {
   return editable ? 'editable' : 'readonly'
 }
 
+/**
+ * True when the field-config names the field (its section entry, or the flat `fields` map). A
+ * missing blob means nothing is named.
+ */
+export function fieldConfigNamesField(data: unknown, fieldPath: string): boolean {
+  if (!data) return false
+  const config = data as FieldConfigData
+  const dotIndex = fieldPath.indexOf('.')
+  if (dotIndex === -1) return Boolean(config.fields?.[fieldPath])
+  const section = fieldPath.slice(0, dotIndex) as keyof FieldConfigDataSectioned
+  const fieldName = fieldPath.slice(dotIndex + 1)
+  return Boolean(config[section]?.[fieldName] ?? config.fields?.[fieldPath])
+}
+
+/**
+ * Visibility of an opt-in field (the vulnerability automation fields): hidden unless the registry's
+ * field-config names it. A loading or failed read, and a config without the entry (older CRS), are
+ * all hidden, so the field never shows by default. Other fields keep the editable default.
+ */
+export function useOptInFieldVisibility(fieldPath: string): FieldVisibility {
+  const { data } = useFieldConfig()
+  const visibility = useFieldVisibility(fieldPath)
+  if (visibility === 'hidden' || !fieldConfigNamesField(data, fieldPath)) return 'hidden'
+  return visibility
+}
+
 /** Convenience hook for a single field's display label (see labelFor). */
 export function useFieldLabel(fieldPath: string, fallback: string): string {
   const { data } = useFieldConfig()

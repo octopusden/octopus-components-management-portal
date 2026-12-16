@@ -161,3 +161,29 @@ describe('generalDiff', () => {
     expect(diff).toEqual([])
   })
 })
+
+describe('generalSlice — generateVulnerabilityIssues when leaving External', () => {
+  const external = makeComponent({ distributionExternal: true, generateVulnerabilityIssues: true })
+
+  it('turning the opt-in off for a component external at load is a dirty row from On (external)', () => {
+    const slice = generalSlice(external, patch({ generateVulnerabilityIssues: false }))
+    expect(slice.isDirty).toBe(true)
+    expect(slice.diff).toHaveLength(1)
+    expect(slice.diff[0]).toMatchObject({
+      label: 'Generate Vulnerability Issues',
+      oldValue: 'On (external)',
+      newValue: 'Off',
+    })
+  })
+
+  it('an opt-in sent as true after leaving External stays dirty: On (external) -> On', () => {
+    const slice = generalSlice(external, patch({ generateVulnerabilityIssues: true }))
+    expect(slice.isDirty).toBe(true)
+    expect(slice.diff[0]).toMatchObject({ oldValue: 'On (external)', newValue: 'On' })
+  })
+
+  it('an internal component whose opt-in is unchanged is not dirty', () => {
+    const internal = makeComponent({ distributionExternal: false, generateVulnerabilityIssues: true })
+    expect(generalSlice(internal, patch({ generateVulnerabilityIssues: true })).isDirty).toBe(false)
+  })
+})

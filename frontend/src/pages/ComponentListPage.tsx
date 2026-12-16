@@ -19,6 +19,9 @@ import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { canStartCreate, hasPermission, PERMISSIONS } from '@/lib/auth'
 import { useAdminMode } from '@/lib/adminModeStore'
 import { useFilterUrlState } from '../hooks/useFilterUrlState'
+import { useOptInFieldVisibility } from '../hooks/useFieldConfig'
+import { useFieldConfig } from '../hooks/useAdminConfig'
+import { withVisibleOptInFilters } from '../lib/filterChips'
 import { applyPreset, DEFAULT_FILTER, type PresetId } from '../lib/listPresets'
 import { countCheckFailed } from '../lib/validation'
 import { ApiError } from '../lib/api'
@@ -69,7 +72,33 @@ export function ComponentListPage() {
   // Filter + preset are URL-shareable (spec §1.1/1.2): the query string is the
   // single source of truth, round-tripped via useFilterUrlState. Page/size stay
   // local (ephemeral paging is not worth a URL entry).
-  const { filter, preset: urlPreset, setState } = useFilterUrlState()
+  const { filter: urlFilter, preset: urlPreset, setState } = useFilterUrlState()
+  // A vulnerability opt-in filter applies only while its field is visible: a hidden field's URL value
+  // is dropped here, so it reaches neither the query, the panel nor the chips.
+  const optIn = {
+    generateVulnerabilityIssues: useOptInFieldVisibility('component.generateVulnerabilityIssues') !== 'hidden',
+    autoMerge: useOptInFieldVisibility('component.autoMerge') !== 'hidden',
+    autoReleaseNoImpact: useOptInFieldVisibility('component.autoReleaseNoImpact') !== 'hidden',
+  }
+  const filter = useMemo(
+    () => withVisibleOptInFilters(urlFilter, optIn),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- optIn is rebuilt each render; its three booleans are the inputs
+    [urlFilter, optIn.generateVulnerabilityIssues, optIn.autoMerge, optIn.autoReleaseNoImpact],
+  )
+  // Once field-config has loaded successfully, a hidden opt-in filter is removed from the URL, so a shared
+  // link does not reapply it later. While it loads, or after a failed read, the URL is left as it is; the
+  // hidden filter still never reaches the query or the chips.
+  const fieldConfig = useFieldConfig()
+  const fieldConfigLoaded = !fieldConfig.isLoading && !fieldConfig.isError && fieldConfig.data !== undefined
+  const hiddenOptInInUrl =
+    (urlFilter.generateVulnerabilityIssues !== undefined && !optIn.generateVulnerabilityIssues) ||
+    (urlFilter.autoMerge !== undefined && !optIn.autoMerge) ||
+    (urlFilter.autoReleaseNoImpact !== undefined && !optIn.autoReleaseNoImpact)
+  // Declared before the legacy-preset rewrite below: both replace the URL, and the later one wins.
+  useEffect(() => {
+    if (!fieldConfigLoaded || !hiddenOptInInUrl) return
+    setState({ filter, preset: urlPreset })
+  }, [fieldConfigLoaded, hiddenOptInInUrl, filter, urlPreset, setState])
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
