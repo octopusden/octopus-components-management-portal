@@ -409,6 +409,14 @@ open class E2ETestcontainersDriver {
                             "SPRING_CONFIG_ADDITIONAL_LOCATION",
                             "optional:file:/opt/crs-fixture/component-profiles.yml",
                         )
+                        // Shows the vulnerability automation fields (SYS-119..121), hidden by default.
+                        put(
+                            "SPRING_APPLICATION_JSON",
+                            """{"components-registry":{"field-config":{"component":{""" +
+                                """"autoMerge":{"visibility":"editable"},""" +
+                                """"autoReleaseNoImpact":{"visibility":"editable"},""" +
+                                """"generateVulnerabilityIssues":{"visibility":"editable"}}}}}""",
+                        )
                     },
                 )
                 .withFileSystemBind(
