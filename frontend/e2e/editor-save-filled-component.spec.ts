@@ -13,13 +13,13 @@ import { test, expect, type Page } from '@playwright/test'
 // filled component.
 //
 // Journey:
-//   1. seed a component with every editor section filled (docs, ownership,
-//      people, labels, systems, security groups, VCS, build, required tools,
-//      distribution, Jira, escrow, vulnerability automation, field overrides);
-//   2. save without changes (visit every tab) → the bar stays clean and the
-//      stored component is the same;
-//   3. change Display Name on the General tab, save → the PATCH carries both
-//      doc links and only displayName changes.
+//   1. seed a component with every editor section filled, the seed is checked
+//      field by field against CREATE_BODY after the first GET;
+//   2. visit every tab (each must be selected, with a non-empty panel) and save
+//      nothing: the bar stays clean and the stored component is unchanged;
+//   3. change Display Name on the General tab, save → the PATCH carries exactly
+//      version, clearGroup, displayName and docs (both doc links), and only
+//      displayName changes.
 // ---------------------------------------------------------------------------
 
 const SUFFIX = Date.now().toString(36)
@@ -29,12 +29,151 @@ const DOC_A = `e2e-filled-doc-a-${SUFFIX}`
 const DOC_B = `e2e-filled-doc-b-${SUFFIX}`
 // Must start with one of the stand's supported group prefixes.
 const GAV_GROUP = 'org.octopusden.octopus.test'
-const BUILD_FILE_PATH_BEFORE = 'pom.xml'
 const DISPLAY_NAME_AFTER = `E2E Filled ${SUFFIX} edited`
+const SUPPORTED_RANGE = '[1.0,2.0)'
 
 // CRS returns these arrays in PostgreSQL scan order, which is not stable between
 // GETs, so they are compared as multisets; every other array keeps its order.
 const UNORDERED_KEYS = new Set(['configurations', 'securityGroups', 'labels', 'systems', 'requiredTools'])
+
+// Tabs that load their own data: a concrete element of the seed must show before
+// the tab counts as rendered.
+const TAB_DATA_MARKERS: Record<string, string> = {
+  'Supported Versions': SUPPORTED_RANGE,
+  Overrides: '20GB',
+  'As Code': COMPONENT,
+}
+
+// The sidebar tabs a component with every section visible must offer.
+const EXPECTED_TABS = [
+  'General',
+  'Build',
+  'VCS',
+  'Jira',
+  'Release Process',
+  'Vulnerabilities',
+  'Escrow',
+  'Documentation',
+  'Distribution',
+  'Misc',
+  'Supported Versions',
+  'Overrides',
+  'History',
+  'As Code',
+]
+
+// The body the component is created with. After the first GET the stored
+// component must match every field here (toMatchObject); a field CRS hides or
+// drops fails the seed check instead of passing silently.
+const CREATE_BODY = {
+  name: COMPONENT,
+  displayName: `E2E Filled ${SUFFIX}`,
+  componentOwner: 'e2e-admin',
+  clientCode: `E2E_CLIENT_${SUFFIX_UPPER}`,
+  copyright: 'companyName1',
+  productType: 'PT_K',
+  distributionExplicit: true,
+  distributionExternal: false,
+  autoRelease: true,
+  autoMerge: true,
+  autoReleaseNoImpact: true,
+  generateVulnerabilityIssues: true,
+  canBeParent: true,
+  jiraDisplayName: `E2E Jira ${SUFFIX}`,
+  jiraHotfixVersionFormat: '$major.$minor.$service.$fix',
+  releasesInDefaultBranch: true,
+  skipCommitCheck: true,
+  labels: [`e2e-label-a-${SUFFIX}`, `e2e-label-b-${SUFFIX}`],
+  systems: ['ALFA', 'CLASSIC'],
+  releaseManager: [`e2e-rm-one-${SUFFIX}`, `e2e-rm-two-${SUFFIX}`],
+  securityChampion: [`e2e-sc-one-${SUFFIX}`, `e2e-sc-two-${SUFFIX}`],
+  securityGroups: [
+    { groupName: `e2e-sg-read-${SUFFIX}`, groupType: 'read' },
+    { groupName: `e2e-sg-write-${SUFFIX}`, groupType: 'write' },
+  ],
+  artifactIds: [
+    { groupPattern: `${GAV_GROUP}.a${SUFFIX}`, mode: 'EXPLICIT', artifactTokens: [`e2e-tok-a-${SUFFIX}`] },
+    { groupPattern: `${GAV_GROUP}.b${SUFFIX}`, mode: 'EXPLICIT', artifactTokens: [`e2e-tok-b-${SUFFIX}`] },
+  ],
+  docs: [
+    { docComponentKey: DOC_A, majorVersion: '1.0' },
+    { docComponentKey: DOC_B, majorVersion: null },
+  ],
+  baseConfiguration: {
+    buildWorkingDirectory: 'aux',
+    build: {
+      buildSystem: 'MAVEN',
+      javaVersion: '17',
+      mavenVersion: '3.9',
+      buildFilePath: 'pom.xml',
+      buildTasks: 'clean install',
+      projectVersion: '1.0',
+      systemProperties: '-De2e=filled',
+      requiredProject: true,
+      deprecated: true,
+    },
+    vcsEntries: [
+      {
+        vcsPath: `E2E/filled-${SUFFIX}-main`,
+        repositoryType: 'GIT',
+        tag: '$module-$version',
+        branch: 'main',
+        hotfixBranch: 'hotfix',
+        sourcePath: 'src',
+      },
+      {
+        vcsPath: `E2E/filled-${SUFFIX}-aux`,
+        repositoryType: 'GIT',
+        tag: 'aux-$version',
+        branch: 'develop',
+        checkoutDirectory: 'aux',
+      },
+    ],
+    mavenArtifacts: [
+      { groupPattern: `${GAV_GROUP}.a${SUFFIX}`, artifactPattern: `e2e-filled-a-${SUFFIX}`, extension: 'jar' },
+      { groupPattern: `${GAV_GROUP}.b${SUFFIX}`, artifactPattern: `e2e-filled-b-${SUFFIX}`, classifier: 'sources' },
+    ],
+    fileUrlArtifacts: [
+      { url: `https://downloads.example.com/e2e/filled-${SUFFIX}-a.zip`, artifactId: 'e2e-a', classifier: 'bin' },
+      { url: `https://downloads.example.com/e2e/filled-${SUFFIX}-b.zip` },
+    ],
+    dockerImages: [
+      { imageName: `e2e/filled-${SUFFIX}-a`, flavor: 'slim' },
+      { imageName: `e2e/filled-${SUFFIX}-b` },
+    ],
+    packages: [
+      { packageType: 'DEB', packageName: `e2e-filled-deb-${SUFFIX}` },
+      { packageType: 'RPM', packageName: `e2e-filled-rpm-${SUFFIX}` },
+    ],
+    genericArtifacts: [{ path: `e2e/filled/${SUFFIX}/a.tar.gz` }, { path: `e2e/filled/${SUFFIX}/b.tar.gz` }],
+    requiredTools: ['ant', 'cmake'],
+    buildToolBeans: [
+      { beanType: 'oracleDatabase', toolType: 'ORA', settingsProperty: 'oracle.prop', versionPattern: '[11,)' },
+      { beanType: 'odbc', versionPattern: '[1,)' },
+    ],
+    jira: {
+      projectKey: `EF${SUFFIX_UPPER.slice(-6)}`,
+      technical: true,
+      versionPrefix: `e2e${SUFFIX}`,
+      versionFormat: '$versionPrefix-$baseVersionFormat',
+      lineVersionFormat: 'Line.$major.$minor',
+      buildVersionFormat: '$major.$minor.$service.$fix',
+      minorVersionFormat: '$major.$minor',
+      releaseVersionFormat: '$major.$minor.$service',
+    },
+    escrow: {
+      diskSpace: '10GB',
+      buildTask: 'clean',
+      reusable: true,
+      generation: 'AUTO',
+      providedDependencies: 'e2e-provided',
+      additionalSources: 'e2e-sources',
+      gradleIncludeConfigurations: 'compile',
+      gradleExcludeConfigurations: 'test',
+      gradleIncludeTestConfigurations: true,
+    },
+  },
+}
 
 // The BFF double-submits CSRF (CookieServerCsrfTokenRepository.withHttpOnlyFalse):
 // state-changing /rest calls must echo the XSRF-TOKEN cookie in X-XSRF-TOKEN,
@@ -65,12 +204,31 @@ async function expectNoOptimisticConflictToast(page: Page): Promise<void> {
 }
 
 type Row = { rowType: string; id?: string } & Record<string, unknown>
-type Detail = { id: string; version: number; configurations: Row[] } & Record<string, unknown>
+type Detail = {
+  id: string
+  version: number
+  updatedAt?: string
+  configurations: Row[]
+  docs: { docComponentKey: string; majorVersion?: string | null }[]
+  labels: string[]
+  systems: string[]
+  releaseManager: string[]
+  securityChampion: string[]
+  securityGroups: unknown[]
+  artifactIds: unknown[]
+} & Record<string, unknown>
+type SupportedVersions = { all: boolean; ranges: string[] }
 
 async function getDetail(page: Page, id: string): Promise<Detail> {
   const resp = await page.request.get(`/rest/api/4/components/${id}`)
   expect(resp.ok(), `cannot load component ${id} (HTTP ${resp.status()})`).toBeTruthy()
   return (await resp.json()) as Detail
+}
+
+async function getSupportedVersions(page: Page, id: string): Promise<SupportedVersions> {
+  const resp = await page.request.get(`/rest/api/4/components/${id}/supported-versions`)
+  expect(resp.ok(), `cannot load supported versions (HTTP ${resp.status()})`).toBeTruthy()
+  return (await resp.json()) as SupportedVersions
 }
 
 function compareJson(a: unknown, b: unknown): number {
@@ -79,20 +237,20 @@ function compareJson(a: unknown, b: unknown): number {
   return sa < sb ? -1 : sa > sb ? 1 : 0
 }
 
-// Canonical form for comparison. Arrays named in UNORDERED_KEYS are sorted;
-// everything else is left as returned. With `volatile` true it also drops the
-// top-level `version` and `updatedAt`, and the `id` of every child row.
-function canonicalize(value: unknown, volatile: boolean, key?: string, inArray = false, root = true): unknown {
+// Canonical form for comparison: arrays named in UNORDERED_KEYS are sorted, and
+// nothing else changes. Child-row ids are kept, so a collection whose ids move
+// between GETs fails the comparison instead of being hidden. The only fields
+// dropped are the root `version` and `updatedAt`, which a save legitimately bumps.
+function canonicalize(value: unknown, key?: string, root = true): unknown {
   if (Array.isArray(value)) {
-    const items = value.map((v) => canonicalize(v, volatile, undefined, true, false))
+    const items = value.map((v) => canonicalize(v, undefined, false))
     return key && UNORDERED_KEYS.has(key) ? items.sort(compareJson) : items
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value)) {
-      if (volatile && inArray && k === 'id') continue
-      if (volatile && root && (k === 'version' || k === 'updatedAt')) continue
-      out[k] = canonicalize(v, volatile, k, false, false)
+      if (root && (k === 'version' || k === 'updatedAt')) continue
+      out[k] = canonicalize(v, k, false)
     }
     return out
   }
@@ -107,107 +265,33 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     const headers = await mutationHeaders(page)
 
     // --- 1. seed -----------------------------------------------------------
-    // Doc targets must be existing components.
+    // The doc targets must be existing components.
     for (const name of [DOC_A, DOC_B]) {
       const resp = await api.post('/rest/api/4/components', {
         headers,
-        data: { name, componentOwner: 'e2e-admin', baseConfiguration: { build: { buildSystem: 'MAVEN' } } },
+        data: {
+          name,
+          componentOwner: 'e2e-admin',
+          baseConfiguration: { build: { buildSystem: 'MAVEN' } },
+        },
       })
-      expect(resp.ok(), `cannot create doc target ${name} (HTTP ${resp.status()}): ${await resp.text()}`).toBeTruthy()
+      expect(resp.ok(), `cannot create ${name} (HTTP ${resp.status()}): ${await resp.text()}`).toBeTruthy()
       createdIds.push(((await resp.json()) as { id: string }).id)
     }
 
-    // Create accepts every section below except fieldOverrides, which exist
-    // only on PATCH and are added by the second call.
-    const createResp = await api.post('/rest/api/4/components', {
-      headers,
-      data: {
-        name: COMPONENT,
-        displayName: `E2E Filled ${SUFFIX}`,
-        componentOwner: 'e2e-admin',
-        clientCode: `E2E_CLIENT_${SUFFIX_UPPER}`,
-        copyright: 'companyName1',
-        distributionExplicit: true,
-        distributionExternal: false,
-        labels: [`e2e-label-a-${SUFFIX}`, `e2e-label-b-${SUFFIX}`],
-        systems: ['ALFA', 'CLASSIC'],
-        releaseManager: [`e2e-rm-one-${SUFFIX}`, `e2e-rm-two-${SUFFIX}`],
-        securityChampion: [`e2e-sc-one-${SUFFIX}`, `e2e-sc-two-${SUFFIX}`],
-        securityGroups: [
-          { groupName: `e2e-sg-read-${SUFFIX}`, groupType: 'read' },
-          { groupName: `e2e-sg-write-${SUFFIX}`, groupType: 'write' },
-        ],
-        artifactIds: [
-          { groupPattern: `${GAV_GROUP}.a${SUFFIX}`, mode: 'EXPLICIT', artifactTokens: [`e2e-tok-a-${SUFFIX}`] },
-          { groupPattern: `${GAV_GROUP}.b${SUFFIX}`, mode: 'EXPLICIT', artifactTokens: [`e2e-tok-b-${SUFFIX}`] },
-        ],
-        docs: [
-          { docComponentKey: DOC_A, majorVersion: '1.0' },
-          { docComponentKey: DOC_B, majorVersion: null },
-        ],
-        autoMerge: true,
-        autoReleaseNoImpact: true,
-        generateVulnerabilityIssues: true,
-        baseConfiguration: {
-          build: {
-            buildSystem: 'MAVEN',
-            javaVersion: '17',
-            mavenVersion: '3.9',
-            buildFilePath: BUILD_FILE_PATH_BEFORE,
-            buildTasks: 'clean install',
-            projectVersion: '1.0',
-            systemProperties: '-De2e=filled',
-            requiredProject: true,
-          },
-          vcsEntries: [
-            { vcsPath: `E2E/filled-${SUFFIX}-main`, repositoryType: 'GIT', tag: '$module-$version', branch: 'main' },
-            { vcsPath: `E2E/filled-${SUFFIX}-aux`, repositoryType: 'GIT', tag: 'aux-$version', branch: 'develop', checkoutDirectory: 'aux' },
-          ],
-          mavenArtifacts: [
-            { groupPattern: `${GAV_GROUP}.a${SUFFIX}`, artifactPattern: `e2e-filled-a-${SUFFIX}`, extension: 'jar' },
-            { groupPattern: `${GAV_GROUP}.b${SUFFIX}`, artifactPattern: `e2e-filled-b-${SUFFIX}`, classifier: 'sources' },
-          ],
-          fileUrlArtifacts: [
-            { url: `https://downloads.example.com/e2e/filled-${SUFFIX}-a.zip`, artifactId: 'e2e-a', classifier: 'bin' },
-            { url: `https://downloads.example.com/e2e/filled-${SUFFIX}-b.zip` },
-          ],
-          dockerImages: [
-            { imageName: `e2e/filled-${SUFFIX}-a`, flavor: 'slim' },
-            { imageName: `e2e/filled-${SUFFIX}-b` },
-          ],
-          packages: [
-            { packageType: 'DEB', packageName: `e2e-filled-deb-${SUFFIX}` },
-            { packageType: 'RPM', packageName: `e2e-filled-rpm-${SUFFIX}` },
-          ],
-          genericArtifacts: [{ path: `e2e/filled/${SUFFIX}/a.tar.gz` }, { path: `e2e/filled/${SUFFIX}/b.tar.gz` }],
-          requiredTools: ['ant', 'cmake'],
-          buildToolBeans: [
-            { beanType: 'oracleDatabase', toolType: 'ORA', settingsProperty: 'oracle.prop', versionPattern: '[11,)' },
-            { beanType: 'odbc', versionPattern: '[1,)' },
-          ],
-          jira: {
-            projectKey: `EF${SUFFIX_UPPER.slice(-6)}`,
-            technical: false,
-            minorVersionFormat: '$major.$minor',
-            releaseVersionFormat: '$major.$minor.$service',
-          },
-          escrow: {
-            diskSpace: '10GB',
-            buildTask: 'clean',
-            reusable: true,
-            generation: 'AUTO',
-            providedDependencies: 'e2e-provided',
-            additionalSources: 'e2e-sources',
-            gradleIncludeConfigurations: 'compile',
-            gradleExcludeConfigurations: 'test',
-            gradleIncludeTestConfigurations: false,
-          },
-        },
-      },
-    })
+    // Create accepts every field of CREATE_BODY except fieldOverrides, which
+    // exist only on PATCH and are added by the second call.
+    const createResp = await api.post('/rest/api/4/components', { headers, data: CREATE_BODY })
     expect(createResp.ok(), `cannot create ${COMPONENT} (HTTP ${createResp.status()}): ${await createResp.text()}`).toBeTruthy()
     const id = ((await createResp.json()) as { id: string }).id
     createdIds.push(id)
+
+    // Supported versions are a separate endpoint: PUT one range after the create.
+    const putRanges = await api.put(`/rest/api/4/components/${id}/supported-versions`, {
+      headers,
+      data: { ranges: [SUPPORTED_RANGE] },
+    })
+    expect(putRanges.ok(), `cannot set supported versions (HTTP ${putRanges.status()}): ${await putRanges.text()}`).toBeTruthy()
 
     const beforeOverrides = await getDetail(page, id)
     const patchOverrides = await api.patch(`/rest/api/4/components/${id}`, {
@@ -215,6 +299,9 @@ test.describe('Editor save of a fully filled component (admin)', () => {
       data: {
         version: beforeOverrides.version,
         clearGroup: false,
+        // A mapping's version range must match an existing configuration range, and
+        // the [1.0,2.0) override only exists once the overrides below are stored.
+        artifactIds: [{ ...CREATE_BODY.artifactIds[0], versionRange: SUPPORTED_RANGE }, CREATE_BODY.artifactIds[1]],
         fieldOverrides: [
           { overriddenAttribute: 'escrow.diskSpace', versionRange: '[1.0,2.0)', value: '20GB' },
           {
@@ -227,47 +314,90 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     })
     expect(patchOverrides.ok(), `cannot seed field overrides (HTTP ${patchOverrides.status()}): ${await patchOverrides.text()}`).toBeTruthy()
 
-    // Every collection is non-empty in the GET body.
+    // The stored component must match what was sent, field by field, and every
+    // collection must have exactly the number of rows sent.
     const seeded = await getDetail(page, id)
+    expect(seeded).toMatchObject({
+      name: CREATE_BODY.name,
+      displayName: CREATE_BODY.displayName,
+      componentOwner: CREATE_BODY.componentOwner,
+      clientCode: CREATE_BODY.clientCode,
+      copyright: CREATE_BODY.copyright,
+      productType: CREATE_BODY.productType,
+      distributionExplicit: true,
+      distributionExternal: false,
+      autoRelease: true,
+      autoMerge: true,
+      autoReleaseNoImpact: true,
+      generateVulnerabilityIssues: true,
+      canBeParent: true,
+      jiraDisplayName: CREATE_BODY.jiraDisplayName,
+      jiraHotfixVersionFormat: CREATE_BODY.jiraHotfixVersionFormat,
+      releasesInDefaultBranch: true,
+      skipCommitCheck: true,
+    })
+    expect(seeded.docs.map((d) => ({ docComponentKey: d.docComponentKey, majorVersion: d.majorVersion ?? null }))).toEqual(
+      CREATE_BODY.docs.map((d) => ({ docComponentKey: d.docComponentKey, majorVersion: d.majorVersion })),
+    )
+    expect(seeded.labels).toHaveLength(2)
+    expect(seeded.systems).toHaveLength(2)
+    expect(seeded.releaseManager).toHaveLength(2)
+    expect(seeded.securityChampion).toHaveLength(2)
+    expect(seeded.securityGroups).toHaveLength(2)
+    expect(seeded.artifactIds).toHaveLength(2)
+    // Order-independent: CRS returns the mappings grouped by version range, not in send order.
+    expect(seeded.artifactIds).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...CREATE_BODY.artifactIds[0], versionRange: SUPPORTED_RANGE }),
+        expect.objectContaining(CREATE_BODY.artifactIds[1]),
+      ]),
+    )
+
     const base = seeded.configurations.find((r) => r.rowType === 'BASE')
     expect(base, 'no BASE configuration row').toBeTruthy()
-    const nonEmpty: Record<string, unknown> = {
-      docs: seeded.docs,
-      artifactIds: seeded.artifactIds,
-      labels: seeded.labels,
-      systems: seeded.systems,
-      releaseManager: seeded.releaseManager,
-      securityChampion: seeded.securityChampion,
-      securityGroups: seeded.securityGroups,
-      'base.vcsEntries': base!.vcsEntries,
-      'base.requiredTools': base!.requiredTools,
-      'base.buildToolBeans': base!.buildToolBeans,
-      'base.mavenArtifacts': base!.mavenArtifacts,
-      'base.fileUrlArtifacts': base!.fileUrlArtifacts,
-      'base.dockerImages': base!.dockerImages,
-      'base.packages': base!.packages,
-      'base.genericArtifacts': base!.genericArtifacts,
-      'override rows': seeded.configurations.filter((r) => r.rowType !== 'BASE'),
-    }
-    for (const [name, value] of Object.entries(nonEmpty)) {
-      expect(Array.isArray(value) ? value.length : 0, `seed left "${name}" empty`).toBeGreaterThan(0)
-    }
+    expect(base).toMatchObject({
+      buildWorkingDirectory: CREATE_BODY.baseConfiguration.buildWorkingDirectory,
+      build: CREATE_BODY.baseConfiguration.build,
+      jira: CREATE_BODY.baseConfiguration.jira,
+      escrow: CREATE_BODY.baseConfiguration.escrow,
+    })
+    expect(base!.vcsEntries).toHaveLength(2)
+    expect(base!.vcsEntries).toMatchObject(CREATE_BODY.baseConfiguration.vcsEntries)
+    expect(base!.mavenArtifacts).toHaveLength(2)
+    expect(base!.fileUrlArtifacts).toHaveLength(2)
+    expect(base!.dockerImages).toHaveLength(2)
+    expect(base!.packages).toHaveLength(2)
+    expect(base!.genericArtifacts).toHaveLength(2)
+    expect(base!.requiredTools).toHaveLength(2)
+    expect(base!.buildToolBeans).toHaveLength(2)
+    expect(seeded.configurations.filter((r) => r.rowType !== 'BASE')).toHaveLength(2)
 
-    expect(seeded.autoMerge).toBe(true)
-    expect(seeded.autoReleaseNoImpact).toBe(true)
-    expect(seeded.generateVulnerabilityIssues).toBe(true)
+    const supportedBefore = await getSupportedVersions(page, id)
+    expect(supportedBefore).toMatchObject({ all: false, ranges: [SUPPORTED_RANGE] })
 
-    // --- 2. save without changes --------------------------------------------
+    // --- 2. visit every tab, save nothing ---------------------------------
     const before = seeded
     await page.goto(`/components/${id}`, { waitUntil: 'networkidle' })
     const tabs = page.getByRole('tab')
     const tabCount = await tabs.count()
-    expect(tabCount, 'no editor tabs rendered').toBeGreaterThan(0)
+    const tabNames: string[] = []
     for (let i = 0; i < tabCount; i += 1) {
       const tab = tabs.nth(i)
-      if (!(await tab.isEnabled())) continue
       await tab.click()
-      await page.waitForLoadState('networkidle')
+      const name = ((await tab.textContent()) ?? '').trim()
+      tabNames.push(name)
+      await expect(tab, `tab "${name}" is not selected after the click`).toHaveAttribute('aria-selected', 'true')
+      const panel = page.getByRole('tabpanel')
+      await expect(panel, `tab "${name}" shows no visible panel`).toBeVisible()
+      await expect(panel, `tab "${name}" has an empty panel`).not.toHaveText(/^\s*$/)
+      const marker = Object.entries(TAB_DATA_MARKERS).find(([label]) => name.startsWith(label))
+      if (marker) await expect(panel, `tab "${name}" did not load its data`).toContainText(marker[1])
+    }
+    for (const expectedName of EXPECTED_TABS) {
+      expect(
+        tabNames.some((n) => n.startsWith(expectedName)),
+        `expected tab "${expectedName}" is missing; tabs: ${tabNames.join(' | ')}`,
+      ).toBeTruthy()
     }
     await expect(
       page.getByText('All changes saved'),
@@ -275,7 +405,8 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
-    expect(canonicalize(await getDetail(page, id), false)).toEqual(canonicalize(before, false))
+    expect(canonicalize(await getDetail(page, id))).toEqual(canonicalize(before))
+    expect(await getSupportedVersions(page, id)).toEqual(supportedBefore)
 
     // --- 3. change one General field and save -------------------------------
     await page.getByRole('tab', { name: /^General\b/ }).click()
@@ -286,15 +417,18 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     await saveViaReviewBar(page)
     const patchResp = await patch
     const patchBody = await patchResp.text()
-    // The General save must re-send both doc links; without them the bug path is not exercised.
-    const sent = patchResp.request().postDataJSON() as { docs?: unknown }
-    expect(sent.docs, 'PATCH body carries no docs').toEqual([
+    const sent = patchResp.request().postDataJSON() as Record<string, unknown>
+    // The General save must re-send both doc links and nothing else beyond the
+    // version, the clear flag and the edited name; without the docs the bug path
+    // is not exercised.
+    expect(Object.keys(sent).sort(), 'PATCH body keys').toEqual(['clearGroup', 'displayName', 'docs', 'version'])
+    expect(sent.docs, 'PATCH body carries the doc links').toEqual([
       { docComponentKey: DOC_A, majorVersion: '1.0' },
       { docComponentKey: DOC_B, majorVersion: null },
     ])
     expect(
       patchResp.ok(),
-      `save rejected: PATCH HTTP ${patchResp.status()} (body keys: ${Object.keys(sent).join(', ')}): ${patchBody}`,
+      `save rejected: PATCH HTTP ${patchResp.status()}: ${patchBody}`,
     ).toBeTruthy()
     await expect(page.getByText('Component saved').first()).toBeVisible({ timeout: 10_000 })
     await expectNoOptimisticConflictToast(page)
@@ -302,7 +436,8 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     const after = await getDetail(page, id)
     const expected = JSON.parse(JSON.stringify(before)) as Detail
     expected.displayName = DISPLAY_NAME_AFTER
-    expect(canonicalize(after, true)).toEqual(canonicalize(expected, true))
+    expect(canonicalize(after)).toEqual(canonicalize(expected))
+    expect(await getSupportedVersions(page, id)).toEqual(supportedBefore)
   })
 
   test.afterAll(async ({ playwright }) => {
@@ -319,10 +454,13 @@ test.describe('Editor save of a fully filled component (admin)', () => {
         'X-Requested-With': 'XMLHttpRequest',
         ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}),
       }
+      // Try every component: one failed delete must not leave the others active.
+      const failures: string[] = []
       for (const id of createdIds) {
         const del = await ctx.delete(`/rest/api/4/components/${id}`, { headers })
-        expect(del.ok(), `cleanup delete failed (HTTP ${del.status()}) for ${id}`).toBeTruthy()
+        if (!del.ok()) failures.push(`${id} (HTTP ${del.status()})`)
       }
+      expect(failures, 'cleanup delete failed for').toEqual([])
     } finally {
       await ctx.dispose()
     }

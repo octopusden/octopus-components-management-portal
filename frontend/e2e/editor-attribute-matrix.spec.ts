@@ -20,8 +20,9 @@ import { test, expect, type Page } from '@playwright/test'
 // bar+dialog flow (see saveViaReviewBar). Tabs covered:
 //   General → Display Name, Build → Build File Path, VCS → Entry branch,
 //   Jira → Project Key, Distribution → Docker image, Escrow → Disk Space.
-// No tab is omitted. VCS is exercised by ADDING an entry via the UI (the v4
-// create API does not seed baseConfiguration.vcsEntries) and setting its branch,
+// No tab is omitted. VCS is exercised by ADDING an entry via the UI (this fixture
+// is created without one; the v4 create API does persist baseConfiguration.vcsEntries,
+// as editor-save-filled-component confirms on CRS 3.3.5) and setting its branch,
 // driving the same VCS PATCH plumbing. Escrow edits the Disk Space scalar.
 //
 // Negative case: component B flips its maven artifact extension to EXACTLY
@@ -108,8 +109,8 @@ test.describe.serial('Editor attribute matrix — every tab saves without a fals
       baseConfiguration: {
         // MAVEN so the Build tab renders its full toolchain block.
         build: { buildSystem: 'MAVEN' },
-        // No VCS entry is seeded here: the v4 create API does not persist
-        // baseConfiguration.vcsEntries, so the VCS matrix row adds one via the UI.
+        // No VCS entry is seeded here, so the VCS matrix row adds one via the UI.
+        // (The v4 create API persists baseConfiguration.vcsEntries on CRS 3.3.5.)
         mavenArtifacts: [{ groupPattern: GAV_GROUP, artifactPattern: GAV_ARTIFACT, extension }],
       },
     })
@@ -218,8 +219,8 @@ test.describe.serial('Editor attribute matrix — every tab saves without a fals
       title: 'VCS — Entry branch',
       tab: /vcs/i,
       edit: async (page) => {
-        // The v4 create API does not seed a VCS entry, so the tab opens empty
-        // ("No VCS Roots"). Add one via the UI, then set its branch — this
+        // This fixture has no VCS entry, so the tab opens empty ("No VCS Roots").
+        // Add one via the UI, then set its branch — this
         // drives the same VCS PATCH plumbing as editing an existing entry.
         // Keep the path local/Bitbucket-style (not ssh://) so the portal's
         // optional ecosystem-host check does not depend on stand links.
