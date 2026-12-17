@@ -44,7 +44,7 @@ const TAB_DATA_MARKERS: Record<string, string> = {
   'As Code': COMPONENT,
 }
 
-// The sidebar tabs a component with every section visible must offer.
+// The sidebar tabs a component with every section visible must offer (16 in all).
 const EXPECTED_TABS = [
   'General',
   'Build',
@@ -58,6 +58,8 @@ const EXPECTED_TABS = [
   'Misc',
   'Supported Versions',
   'Overrides',
+  'Docker',
+  'Configurations',
   'History',
   'As Code',
 ]
@@ -339,12 +341,20 @@ test.describe('Editor save of a fully filled component (admin)', () => {
     expect(seeded.docs.map((d) => ({ docComponentKey: d.docComponentKey, majorVersion: d.majorVersion ?? null }))).toEqual(
       CREATE_BODY.docs.map((d) => ({ docComponentKey: d.docComponentKey, majorVersion: d.majorVersion })),
     )
-    expect(seeded.labels).toHaveLength(2)
-    expect(seeded.systems).toHaveLength(2)
-    expect(seeded.releaseManager).toHaveLength(2)
-    expect(seeded.securityChampion).toHaveLength(2)
-    expect(seeded.securityGroups).toHaveLength(2)
-    expect(seeded.artifactIds).toHaveLength(2)
+    // Unordered collections: exact length plus every sent value. CRS does not
+    // guarantee their order.
+    expect(seeded.labels).toHaveLength(CREATE_BODY.labels.length)
+    expect(seeded.labels).toEqual(expect.arrayContaining(CREATE_BODY.labels))
+    expect(seeded.systems).toHaveLength(CREATE_BODY.systems.length)
+    expect(seeded.systems).toEqual(expect.arrayContaining(CREATE_BODY.systems))
+    expect(seeded.securityGroups).toHaveLength(CREATE_BODY.securityGroups.length)
+    expect(seeded.securityGroups).toEqual(
+      expect.arrayContaining(CREATE_BODY.securityGroups.map((g) => expect.objectContaining(g))),
+    )
+    // Ordered by sortOrder (the send order): compared as lists.
+    expect(seeded.releaseManager).toEqual(CREATE_BODY.releaseManager)
+    expect(seeded.securityChampion).toEqual(CREATE_BODY.securityChampion)
+    expect(seeded.artifactIds).toHaveLength(CREATE_BODY.artifactIds.length)
     // Order-independent: CRS returns the mappings grouped by version range, not in send order.
     expect(seeded.artifactIds).toEqual(
       expect.arrayContaining([
@@ -361,16 +371,36 @@ test.describe('Editor save of a fully filled component (admin)', () => {
       jira: CREATE_BODY.baseConfiguration.jira,
       escrow: CREATE_BODY.baseConfiguration.escrow,
     })
-    expect(base!.vcsEntries).toHaveLength(2)
     expect(base!.vcsEntries).toMatchObject(CREATE_BODY.baseConfiguration.vcsEntries)
-    expect(base!.mavenArtifacts).toHaveLength(2)
-    expect(base!.fileUrlArtifacts).toHaveLength(2)
-    expect(base!.dockerImages).toHaveLength(2)
-    expect(base!.packages).toHaveLength(2)
-    expect(base!.genericArtifacts).toHaveLength(2)
-    expect(base!.requiredTools).toHaveLength(2)
-    expect(base!.buildToolBeans).toHaveLength(2)
-    expect(seeded.configurations.filter((r) => r.rowType !== 'BASE')).toHaveLength(2)
+    expect(base!.mavenArtifacts).toMatchObject(CREATE_BODY.baseConfiguration.mavenArtifacts)
+    expect(base!.fileUrlArtifacts).toMatchObject(CREATE_BODY.baseConfiguration.fileUrlArtifacts)
+    expect(base!.dockerImages).toMatchObject(CREATE_BODY.baseConfiguration.dockerImages)
+    expect(base!.packages).toMatchObject(CREATE_BODY.baseConfiguration.packages)
+    expect(base!.genericArtifacts).toMatchObject(CREATE_BODY.baseConfiguration.genericArtifacts)
+    expect(base!.buildToolBeans).toMatchObject(CREATE_BODY.baseConfiguration.buildToolBeans)
+    expect(base!.requiredTools).toHaveLength(CREATE_BODY.baseConfiguration.requiredTools.length)
+    expect(base!.requiredTools).toEqual(expect.arrayContaining(CREATE_BODY.baseConfiguration.requiredTools))
+
+    // The two override rows: the scalar and the marker, each with its attribute, range and value.
+    const overrideRows = seeded.configurations.filter((r) => r.rowType !== 'BASE')
+    expect(overrideRows).toHaveLength(2)
+    expect(overrideRows).toEqual(
+      expect.arrayContaining([
+        // A scalar row keeps its value in the block of its attribute; a marker row in its children.
+        expect.objectContaining({
+          rowType: 'SCALAR_OVERRIDE',
+          overriddenAttribute: 'escrow.diskSpace',
+          versionRange: '[1.0,2.0)',
+          escrow: expect.objectContaining({ diskSpace: '20GB' }),
+        }),
+        expect.objectContaining({
+          rowType: 'MARKER',
+          overriddenAttribute: 'distribution.docker',
+          versionRange: '[2.0,3.0)',
+          dockerImages: [expect.objectContaining({ imageName: `e2e/override-${SUFFIX}` })],
+        }),
+      ]),
+    )
 
     const supportedBefore = await getSupportedVersions(page, id)
     expect(supportedBefore).toMatchObject({ all: false, ranges: [SUPPORTED_RANGE] })
@@ -392,6 +422,10 @@ test.describe('Editor save of a fully filled component (admin)', () => {
       await expect(panel, `tab "${name}" has an empty panel`).not.toHaveText(/^\s*$/)
       const marker = Object.entries(TAB_DATA_MARKERS).find(([label]) => name.startsWith(label))
       if (marker) await expect(panel, `tab "${name}" did not load its data`).toContainText(marker[1])
+      // History loads audit rows; the CREATE badge of this component's own create row is the marker.
+      if (name.startsWith('History')) {
+        await expect(panel.getByText('CREATE', { exact: true }).first(), 'History shows no CREATE row').toBeVisible()
+      }
     }
     for (const expectedName of EXPECTED_TABS) {
       expect(
