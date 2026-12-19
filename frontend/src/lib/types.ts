@@ -31,6 +31,9 @@ export interface ComponentSummary {
   canBeParent?: boolean
   // Release automation may start releases of this component (CRS autoRelease; default false). Optional for deploy-order tolerance (portal deployed before CRS emits it) and so fixtures need not set it.
   autoRelease?: boolean
+  generateVulnerabilityIssues?: boolean
+  autoMerge?: boolean
+  autoReleaseNoImpact?: boolean
   updatedAt: string | null
   // Required on the wire per ComponentSummaryResponse — server emits []
   // for empty, never omits the key. Matches ComponentDetail.labels.
@@ -73,6 +76,10 @@ export interface ComponentDetail {
   // switch); a component with canBeParent=true may not have a parent.
   canBeParent?: boolean
   autoRelease?: boolean
+  // Vulnerability automation (CRS SYS-120/SYS-119). The effective value: always true for an external component.
+  generateVulnerabilityIssues?: boolean
+  autoMerge?: boolean
+  autoReleaseNoImpact?: boolean
   version: number
   createdAt: string | null
   updatedAt: string | null
@@ -471,6 +478,10 @@ export interface ComponentCreateRequest {
   archived?: boolean
   testComponent?: boolean
   autoRelease?: boolean
+  // Never sent on create: CRS sets the opt-in (external is always on, internal starts off).
+  generateVulnerabilityIssues?: boolean
+  autoMerge?: boolean
+  autoReleaseNoImpact?: boolean
   // Ordered multi-value lists on create. The CRS ComponentCreateRequest
   // defaults them to emptyList(), so the field is optional here — the create
   // dialog omits it entirely (people are added later via the editor).
@@ -527,6 +538,10 @@ export interface ComponentUpdateRequest {
   archived?: boolean | null
   testComponent?: boolean | null
   autoRelease?: boolean | null
+  // Never sent false for an external component (always on there, the server rejects false).
+  generateVulnerabilityIssues?: boolean | null
+  autoMerge?: boolean | null
+  autoReleaseNoImpact?: boolean | null
   // PATCH semantics mirror `labels`: omit / null = don't touch; a provided
   // ordered list (including empty [] = clear) REPLACES the whole list.
   releaseManager?: string[] | null
@@ -604,6 +619,12 @@ export interface ComponentFilter {
   canBeParent?: boolean
   /** Filter on the `autoRelease` flag. */
   autoRelease?: boolean
+  /** Filter on the `generateVulnerabilityIssues` flag. */
+  generateVulnerabilityIssues?: boolean
+  /** Filter on the `autoMerge` flag. */
+  autoMerge?: boolean
+  /** Filter on the `autoReleaseNoImpact` flag. */
+  autoReleaseNoImpact?: boolean
   // ── Extended-search filters (back the list-page "extended search" mode; each
   //    maps to a CRS v4 query param). clientCode / jiraProjectKey /
   //    parentComponentName / groupKey are multi-value exact-IN (SYS-046, CSV on

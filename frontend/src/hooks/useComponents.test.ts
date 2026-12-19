@@ -67,6 +67,26 @@ describe('useComponents — URL params', () => {
     expect(((mockApi.get as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).not.toContain('autoRelease')
   })
 
+  it('passes generateVulnerabilityIssues and autoMerge when set, and omits them when unset', async () => {
+    mockApi.get.mockResolvedValue(emptyPage)
+    const { result } = renderHook(
+      () => useComponents({ filter: { generateVulnerabilityIssues: false, autoMerge: true } }),
+      { wrapper: makeWrapper() },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const url = (mockApi.get as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string
+    expect(url).toContain('generateVulnerabilityIssues=false')
+    expect(url).toContain('autoMerge=true')
+
+    vi.clearAllMocks()
+    mockApi.get.mockResolvedValue(emptyPage)
+    const { result: r2 } = renderHook(() => useComponents(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(r2.current.isSuccess).toBe(true))
+    const url2 = (mockApi.get as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string
+    expect(url2).not.toContain('generateVulnerabilityIssues')
+    expect(url2).not.toContain('autoMerge')
+  })
+
   it('passes canBeParent=true when set, and omits the param when unset', async () => {
     mockApi.get.mockResolvedValue(emptyPage)
     const { result } = renderHook(

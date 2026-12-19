@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useSearchParams } from 'react-router'
@@ -54,8 +54,17 @@ vi.mock('../hooks/useSupportedGroups', () => ({ useSupportedGroups: vi.fn() }))
 // Field-config hook — mocked so individual tests can pin TC fields to
 // 'hidden' / 'editable'. Default (set in beforeEach) returns editable for
 // every field path so existing tests behave unchanged.
-vi.mock('../hooks/useFieldConfig', () => ({
-  useFieldConfigEntry: vi.fn(),
+vi.mock('../hooks/useFieldConfig', () => {
+  const useFieldConfigEntry = vi.fn()
+  return {
+  useFieldConfigEntry,
+  // Opt-in fields resolve from the same per-path entry the tests drive; loading / failed /
+  // unnamed fail closed to hidden, as the real hook does.
+  useOptInFieldVisibility: (path: string) => {
+    const { entry, isLoading, isError } = useFieldConfigEntry(path)
+    if (isLoading || isError || entry.visibility === 'hidden') return 'hidden'
+    return entry.visibility
+  },
   useFieldConfigOptions: () => ({ options: [], isLoading: false }),
   // Real DocumentationTab / SolutionTab render FieldLabelText (useFieldLabel)
   // when a 400 routes to them or the Solution topic is active — return the fallback.
@@ -65,7 +74,8 @@ vi.mock('../hooks/useFieldConfig', () => ({
   // useVcsSection resolves External Registry editability through this hook;
   // default to editable (these tests don't exercise the admin gate).
   useFieldEditable: () => true,
-}))
+  }
+})
 // The page reads the raw field-config blob for that predicate; stub it away.
 vi.mock('../hooks/useAdminConfig', () => ({
   useFieldConfig: () => ({ data: undefined, isLoading: false, isError: false }),
@@ -99,6 +109,19 @@ vi.mock('../components/editor/MiscTab', async () => {
 vi.mock('../components/editor/ReleaseProcessTab', () => ({
   ReleaseProcessTab: () => React.createElement('div', { 'data-testid': 'release-process-tab' }),
 }))
+// Stubbed by default; the CVELAB guard flips `realVulnerabilityTab` to render the real tab.
+const realVulnerabilityTab = vi.hoisted(() => ({ enabled: false }))
+vi.mock('../components/editor/VulnerabilityAutomationTab', async () => {
+  const actual = await vi.importActual<typeof import('../components/editor/VulnerabilityAutomationTab')>(
+    '../components/editor/VulnerabilityAutomationTab',
+  )
+  return {
+    VulnerabilityAutomationTab: (props: React.ComponentProps<typeof actual.VulnerabilityAutomationTab>) =>
+      realVulnerabilityTab.enabled
+        ? React.createElement(actual.VulnerabilityAutomationTab, props)
+        : React.createElement('div', { 'data-testid': 'vulnerability-automation-tab' }),
+  }
+})
 vi.mock('../components/editor/BuildTab', () => ({
   BuildTab: ({ conflictError }: { conflictError?: string | null }) =>
     React.createElement('div', { 'data-testid': 'build-tab', 'data-conflict-error': conflictError ?? '' }),
@@ -149,6 +172,10 @@ import { usePortalLinks, usePortalConfig } from '../hooks/useInfo'
 import { useSupportedGroups } from '../hooks/useSupportedGroups'
 import { useFieldConfigEntry } from '../hooks/useFieldConfig'
 import { GeneralTab } from '../components/editor/GeneralTab'
+import type { GeneralFormValues } from '../components/editor/GeneralTab'
+import type { UseFormReturn } from 'react-hook-form'
+
+type ClassificationProp = { setExternal: (v: boolean) => void }
 import { TooltipProvider } from '../components/ui/tooltip'
 import { CANNOT_EDIT_TITLE } from '../components/editor/editPermission'
 import { useAdminMode } from '../lib/adminModeStore'
@@ -930,6 +957,7 @@ describe('ComponentDetailPage — sidebar nav order', () => {
       'VCS',
       'Jira',
       'Release Process',
+      'Vulnerabilities',
       'Escrow',
       'Documentation',
       'Distribution',
@@ -970,6 +998,16 @@ describe('ComponentDetailPage — sidebar nav order', () => {
     }))
     renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS']))
     expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /release process/i })).toBeNull()
+  })
+
+  it('shows the Vulnerabilities tab while generateVulnerabilityIssues is visible, even with autoMerge hidden', () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: { visibility: path === 'component.autoMerge' ? ('hidden' as const) : ('editable' as const), required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS']))
+    expect(within(screen.getByRole('tablist')).getByRole('tab', { name: /vulnerabilities/i })).toBeDefined()
   })
 
   it('appends the admin-only Validations section (TeamCity, Unregistered Release) at the end for an admin', () => {
@@ -1384,9 +1422,179 @@ describe('ComponentDetailPage — solution flag dirty-gate', () => {
   })
 })
 
+// Classification External and the Vulnerabilities opt-in travel together: turning External on
+// keeps the opt-in out of the PATCH, turning it off always sends the opt-in (CRS turns the
+// stored value to the request's value when a component becomes internal).
+describe('ComponentDetailPage — External with generateVulnerabilityIssues', () => {
+  function stubClassification(actions: { label: string; run: (f: UseFormReturn<GeneralFormValues>, c: ClassificationProp) => void }[]) {
+    vi.mocked(GeneralTab).mockImplementation(({ component, form, classification }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'div',
+        null,
+        ...actions.map((a) =>
+          React.createElement('button', { key: a.label, 'data-testid': a.label, onClick: () => a.run(form, classification as ClassificationProp) }, a.label),
+        ),
+      )
+    })
+  }
+
+  it('External ON with the opt-in dirty: PATCH sets distributionExternal and omits the opt-in', async () => {
+    stubClassification([
+      { label: 'gen-on', run: (f) => f.setValue('generateVulnerabilityIssues', true, { shouldDirty: true, shouldTouch: true }) },
+      { label: 'ext-on', run: (_f, c) => c.setExternal(true) },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: false, generateVulnerabilityIssues: false }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('gen-on'))
+    fireEvent.click(screen.getByTestId('ext-on'))
+    await clickSaveAndConfirm()
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
+    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
+    expect(payload.distributionExternal).toBe(true)
+    expect(payload.generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('internal with the opt-in On: External on then off restores the stored value and sends nothing for it', async () => {
+    stubClassification([
+      { label: 'ext-on', run: (_f, c) => c.setExternal(true) },
+      { label: 'ext-off', run: (_f, c) => c.setExternal(false) },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: false, generateVulnerabilityIssues: true }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('ext-on'))
+    fireEvent.click(screen.getByTestId('ext-off'))
+    // No net change: nothing to save for the opt-in, so the save may not send it at all.
+    expect((screen.getByRole('button', { name: /save changes/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('External OFF for a component external at load: PATCH carries the opt-in false', async () => {
+    stubClassification([
+      {
+        label: 'ext-off',
+        // What the page does when the user turns External off: the opt-in resets to Off, dirty.
+        run: (_f, c) => c.setExternal(false),
+      },
+    ])
+    const updateMutateAsync = vi.fn(() => Promise.resolve())
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true, distributionExternal: true, generateVulnerabilityIssues: true }, user, {
+      updateMutation: { mutateAsync: updateMutateAsync },
+    })
+    fireEvent.click(screen.getByTestId('ext-off'))
+    await clickSaveAndConfirm()
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce())
+    const payload = (updateMutateAsync.mock.calls[0] as unknown as [Record<string, unknown>])[0]
+    expect(payload.distributionExternal).toBe(false)
+    expect(payload.generateVulnerabilityIssues).toBe(false)
+  })
+})
+
 // A first load seeds the form with setValue (no reset), so the form default stays false.
 // Turning a seeded `true` switch off lands back on that default: RHF reports it touched
 // but not dirty, and the change must still reach the PATCH.
+
+// Owner requirement: nothing about CVELAB is visible while the vulnerability fields are not enabled.
+describe('ComponentDetailPage — the page form is loaded whatever tab opens first', () => {
+  afterEach(() => {
+    realVulnerabilityTab.enabled = false
+  })
+
+  it('a deep link to As Code, then Vulnerabilities: the stored automation flags show as stored', async () => {
+    realVulnerabilityTab.enabled = true
+    renderPage(
+      { ...baseComponent, autoMerge: true, autoReleaseNoImpact: true, generateVulnerabilityIssues: true },
+      makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']),
+      { initialEntry: '/components/comp-1?tab=as-code&line=1' },
+    )
+    await userEvent.click(screen.getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /automatic release of no-impact fixes/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /generate vulnerability issues/i }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('component A to B while on Vulnerabilities: B shows its own stored flags, not A\'s', async () => {
+    realVulnerabilityTab.enabled = true
+    const a = { ...baseComponent, autoMerge: true, autoReleaseNoImpact: false, generateVulnerabilityIssues: false }
+    const b = { ...baseComponent, id: 'comp-2', name: 'other', autoMerge: false, autoReleaseNoImpact: true, generateVulnerabilityIssues: true }
+    // Opened on As Code, so the page (not GeneralTab) hydrates A's form.
+    const { router } = renderPage(a, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']), { initialEntry: '/components/comp-1?tab=as-code&line=1' })
+    await userEvent.click(screen.getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('true')
+
+    mockedUseComponent.mockReturnValue({ data: b, isLoading: false, error: null } as unknown as ReturnType<typeof useComponent>)
+    await act(async () => { await router.navigate('/components/comp-2') })
+
+    expect(screen.getByRole('tab', { name: /vulnerabilities/i }).getAttribute('data-state')).toBe('active')
+    expect(screen.getByRole('switch', { name: /automatic merge/i }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('switch', { name: /automatic release of no-impact fixes/i }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: /generate vulnerability issues/i }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('the Vulnerabilities tab selected when its fields all hide: the page falls back to General', async () => {
+    const { router } = renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    const sidebar = () => screen.getAllByRole('tablist')[0]!
+    await userEvent.click(within(sidebar()).getByRole('tab', { name: /vulnerabilities/i }))
+    expect(within(sidebar()).getByRole('tab', { name: /vulnerabilities/i }).getAttribute('data-state')).toBe('active')
+
+    // field-config reloads with all three opt-in fields hidden.
+    mockedUseFieldConfigEntry.mockImplementation(() => ({
+      entry: { visibility: 'hidden' as const, required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    await act(async () => { await router.navigate('/components/comp-1?reload=1') })
+
+    expect(within(sidebar()).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
+    expect(within(sidebar()).getByRole('tab', { name: 'General' }).getAttribute('data-state')).toBe('active')
+  })
+})
+
+describe('ComponentDetailPage — CVELAB text follows the vulnerability field-config', () => {
+  afterEach(() => {
+    realVulnerabilityTab.enabled = false
+  })
+
+  it('both fields hidden: no CVELAB text on any tab, and no Vulnerabilities tab', async () => {
+    realVulnerabilityTab.enabled = true
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: {
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues' || path === 'component.autoReleaseNoImpact'
+          ? 'hidden'
+          : 'editable') as 'hidden' | 'editable',
+        required: false,
+      },
+      isLoading: false,
+      isError: false,
+    }))
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
+    const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')
+    expect(tabs.length).toBeGreaterThan(1)
+    for (const tab of tabs) {
+      await userEvent.click(tab)
+      expect(document.body.textContent ?? '').not.toMatch(/cvelab/i)
+    }
+  })
+
+  it('a visible field: the Vulnerabilities tab shows the CVELAB heading', async () => {
+    realVulnerabilityTab.enabled = true
+    renderPage(baseComponent, makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS']))
+    await userEvent.click(within(screen.getByRole('tablist')).getByRole('tab', { name: /vulnerabilities/i }))
+    expect(screen.getByText('Vulnerability automation (CVELAB)')).toBeDefined()
+  })
+})
+
 describe('ComponentDetailPage — switching a seeded flag off is sent', () => {
   it.each(['autoRelease', 'solution'] as const)('%s: server true → off → PATCH carries false', async (field) => {
     vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
@@ -1967,6 +2175,101 @@ describe('ComponentDetailPage — cross-tab 400 + displayName clear', () => {
     await clickSaveAndConfirm()
 
     await waitFor(() => expect(screen.getByTestId('release-process-tab')).toBeDefined())
+  })
+
+  it.each(['autoMerge', 'generateVulnerabilityIssues'])(
+    'auto-switches to the Vulnerabilities tab when a 400 maps to %s',
+    async (field) => {
+      vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+        useEffect(() => {
+          form.setValue('systems', component.systems ?? [])
+          form.setValue('displayName', component.displayName ?? '')
+        }, [component, form])
+        return React.createElement(
+          'button',
+          { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+          'edit',
+        )
+      })
+      const mutateAsync = vi.fn(() =>
+        Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: `${field}: not editable` }))),
+      )
+      const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+      renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+      fireEvent.click(screen.getByTestId('edit'))
+      await clickSaveAndConfirm()
+
+      await waitFor(() => expect(screen.getByTestId('vulnerability-automation-tab')).toBeDefined())
+    },
+  )
+
+  it('a 400 on a hidden vulnerability field shows the toast, even while another vulnerability field is visible', async () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: { visibility: (path === 'component.autoMerge' ? 'hidden' : 'editable') as 'hidden' | 'editable', required: false },
+      isLoading: false,
+      isError: false,
+    }))
+    vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'button',
+        { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+        'edit',
+      )
+    })
+    const mutateAsync = vi.fn(() =>
+      Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: 'autoMerge: not allowed' }))),
+    )
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+    fireEvent.click(screen.getByTestId('edit'))
+    await clickSaveAndConfirm()
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledOnce())
+    expect((mockToast.mock.calls[0]?.[0] as { title?: string }).title).toBe('Save failed')
+    expect(screen.queryByTestId('vulnerability-automation-tab')).toBeNull()
+  })
+
+  it('with the vulnerability fields all hidden (no tab), a 400 on generateVulnerabilityIssues shows the toast and never switches', async () => {
+    mockedUseFieldConfigEntry.mockImplementation((path: string) => ({
+      entry: {
+        visibility: (path === 'component.autoMerge' || path === 'component.generateVulnerabilityIssues' || path === 'component.autoReleaseNoImpact'
+          ? 'hidden'
+          : 'editable') as 'hidden' | 'editable',
+        required: false,
+      },
+      isLoading: false,
+      isError: false,
+    }))
+    vi.mocked(GeneralTab).mockImplementation(({ component, form }) => {
+      useEffect(() => {
+        form.setValue('systems', component.systems ?? [])
+        form.setValue('displayName', component.displayName ?? '')
+      }, [component, form])
+      return React.createElement(
+        'button',
+        { 'data-testid': 'edit', onClick: () => form.setValue('displayName', 'X', { shouldDirty: true }) },
+        'edit',
+      )
+    })
+    const mutateAsync = vi.fn(() =>
+      Promise.reject(new ApiError(400, 'bad', JSON.stringify({ errorMessage: 'generateVulnerabilityIssues: not allowed' }))),
+    )
+    const user = makeUser(['ACCESS_COMPONENTS', 'CREATE_COMPONENTS'])
+    renderPage({ ...baseComponent, canEdit: true }, user, { updateMutation: { mutateAsync } })
+
+    fireEvent.click(screen.getByTestId('edit'))
+    await clickSaveAndConfirm()
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledOnce())
+    expect((mockToast.mock.calls[0]?.[0] as { title?: string }).title).toBe('Save failed')
+    expect(screen.queryByTestId('vulnerability-automation-tab')).toBeNull()
+    expect(within(screen.getByRole('tablist')).queryByRole('tab', { name: /vulnerabilities/i })).toBeNull()
   })
 
   it('auto-switches to the Documentation tab when a 400 maps to a docs field', async () => {

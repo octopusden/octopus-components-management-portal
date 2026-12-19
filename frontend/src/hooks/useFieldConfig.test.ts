@@ -8,6 +8,7 @@ import {
   useFieldLabel,
   useFieldEditable,
   useFieldVisibility,
+  useOptInFieldVisibility,
   isFieldEditableFor,
   resolveFieldEntry,
   labelFor,
@@ -549,5 +550,39 @@ describe('searchabilityFor', () => {
     expect(DEFAULT_SEARCHABILITY['buildSystem']).toBe('Main')
     expect(DEFAULT_SEARCHABILITY['component.labels']).toBe('Main')
     expect(DEFAULT_SEARCHABILITY['component.componentOwner']).toBe('Main')
+  })
+})
+
+describe('useOptInFieldVisibility (opt-in vulnerability fields: hidden unless named)', () => {
+  const user = { username: 'u', groups: [], roles: [] } as unknown as User
+  const cfg = (data: unknown, extra: Record<string, unknown> = {}) =>
+    mockUseFieldConfig.mockReturnValue({ data, isLoading: false, isError: false, ...extra } as never)
+
+  beforeEach(() => {
+    mockUseCurrentUser.mockReturnValue({ data: user, isLoading: false } as never)
+  })
+
+  it('loading config: hidden', () => {
+    mockUseFieldConfig.mockReturnValue({ data: undefined, isLoading: true, isError: false } as never)
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('hidden')
+  })
+
+  it('failed config: hidden', () => {
+    mockUseFieldConfig.mockReturnValue({ data: undefined, isLoading: false, isError: true } as never)
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('hidden')
+  })
+
+  it('config without the entry (older CRS): hidden, not the editable default', () => {
+    cfg({ component: { canBeParent: { visibility: 'editable' } } })
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('hidden')
+  })
+
+  it('named and editable / readonly / hidden: the configured visibility', () => {
+    cfg({ component: { autoMerge: { visibility: 'editable' } } })
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('editable')
+    cfg({ component: { autoMerge: { visibility: 'readonly' } } })
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('readonly')
+    cfg({ component: { autoMerge: { visibility: 'hidden' } } })
+    expect(renderHook(() => useOptInFieldVisibility('component.autoMerge'), { wrapper: makeWrapper() }).result.current).toBe('hidden')
   })
 })

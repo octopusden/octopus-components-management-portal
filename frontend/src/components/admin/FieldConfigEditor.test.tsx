@@ -86,7 +86,7 @@ describe('FieldConfigEditor — catalog rows', () => {
       'clientCode', 'groupId', 'distributionExplicit', 'distributionExternal', 'releasesInDefaultBranch',
       'copyright', 'releaseManager', 'securityChampion', 'jiraDisplayName', 'jiraHotfixVersionFormat', 'vcsExternalRegistry',
       'buildSystem', 'javaVersion', 'gradleVersion',
-      'parentComponentName', 'canBeParent', 'autoRelease', 'groupKey', 'projectKey', 'technical',
+      'parentComponentName', 'canBeParent', 'autoRelease', 'autoMerge', 'generateVulnerabilityIssues', 'autoReleaseNoImpact', 'groupKey', 'projectKey', 'technical',
       'vcsPath', 'branch',
     ]
     for (const field of fields) {
@@ -101,6 +101,20 @@ describe('FieldConfigEditor — catalog rows', () => {
 })
 
 describe('FieldConfigEditor — effective values (read-only display)', () => {
+  it('a named opt-in entry without a visibility shows editable, as the runtime resolves it', () => {
+    renderEditor({ component: { autoMerge: { editable: 'all' } } })
+    expect(screen.getByTestId('component.autoMerge-visibility').getAttribute('data-visibility')).toBe('editable')
+  })
+
+  it('an opt-in vulnerability field the config omits (older CRS) shows hidden, like the editor and filters', () => {
+    renderEditor({ component: { displayName: { visibility: 'editable' } } })
+    expect(screen.getByTestId('component.generateVulnerabilityIssues-visibility').getAttribute('data-visibility')).toBe('hidden')
+    expect(screen.getByTestId('component.autoMerge-visibility').getAttribute('data-visibility')).toBe('hidden')
+    expect(screen.getByTestId('component.autoReleaseNoImpact-visibility').getAttribute('data-visibility')).toBe('hidden')
+    // A legacy row the config omits keeps the editable default.
+    expect(screen.getByTestId('component.displayName-visibility').getAttribute('data-visibility')).toBe('editable')
+  })
+
   it('locked rows force visibility=editable + required=true regardless of stored config', () => {
     renderEditor({
       component: {

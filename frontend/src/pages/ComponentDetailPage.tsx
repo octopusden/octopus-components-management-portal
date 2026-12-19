@@ -28,6 +28,7 @@ import { SolutionTab } from '../components/editor/SolutionTab'
 import { HeaderLabelsEditor } from '../components/editor/HeaderLabelsEditor'
 import { MiscTab, MISC_TAB_FIELDS } from '../components/editor/MiscTab'
 import { ReleaseProcessTab } from '../components/editor/ReleaseProcessTab'
+import { VulnerabilityAutomationTab } from '../components/editor/VulnerabilityAutomationTab'
 import { ProducedArtifactsSection } from '../components/editor/ProducedArtifactsSection'
 import { buildUpdateRequest } from '../lib/component/buildUpdateRequest'
 import { renameKeyCharsetError } from '../lib/component/createFormModel'
@@ -79,7 +80,7 @@ import { selectBaseRow } from '../lib/api/baseRow'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { hasPermission, PERMISSIONS } from '../lib/auth'
 import { useAdminMode } from '../lib/adminModeStore'
-import { useFieldConfigEntry, isFieldEditableFor } from '../hooks/useFieldConfig'
+import { useFieldConfigEntry, isFieldEditableFor, useOptInFieldVisibility, type FieldVisibility } from '../hooks/useFieldConfig'
 import { useFieldConfig } from '../hooks/useAdminConfig'
 import { parseServerFieldErrors } from '../lib/serverErrors'
 import { usePortalLinks, usePortalConfig } from '../hooks/useInfo'
@@ -128,6 +129,9 @@ function mapComponentToForm(component: ComponentDetail): GeneralFormValues {
     archived: component.archived,
     testComponent: component.testComponent ?? false,
     autoRelease: component.autoRelease ?? false,
+    generateVulnerabilityIssues: component.generateVulnerabilityIssues ?? false,
+    autoMerge: component.autoMerge ?? false,
+    autoReleaseNoImpact: component.autoReleaseNoImpact ?? false,
     parentComponentName: component.parentComponentName ?? '',
     canBeParent: component.canBeParent ?? false,
     releaseManager: component.releaseManager ?? [],
@@ -153,6 +157,7 @@ function sectionForField(field: string): string | null {
   if ((GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'general'
   if ((MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field)) return 'misc'
   if (field === 'autoRelease') return 'release-process'
+  if (field === 'autoMerge' || field === 'generateVulnerabilityIssues' || field === 'autoReleaseNoImpact') return 'vulnerabilities'
   // VCS checkout layout is edited on the VCS tab — the Build Working Directory too, not on the Build tab —
   // for the base row and for a per-range row (`fieldOverrides[<j>].…`).
   if (/^(fieldOverrides\[\d+\]\.)?(buildWorkingDirectory$|vcsEntries\[)/.test(field)) return 'vcs'
@@ -285,6 +290,18 @@ function ComponentDetailEditor() {
   const { entry: copyrightFc } = useFieldConfigEntry('component.copyright')
   const { entry: canBeParentFc } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseFc } = useFieldConfigEntry('component.autoRelease')
+  // Opt-in fields: hidden while field-config loads, fails, or does not name them (older CRS).
+  const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
+  const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
+  const autoReleaseNoImpactVisibility = useOptInFieldVisibility('component.autoReleaseNoImpact')
+  // The Vulnerabilities tab exists while at least one of its fields is visible.
+  const vulnerabilityTabVisible =
+    generateVisibility !== 'hidden' || autoMergeVisibility !== 'hidden' || autoReleaseNoImpactVisibility !== 'hidden'
+  // Per field: a 400 on a vulnerability field routes to the tab only while that field is visible.
+  const vulnerabilityFieldVisibility = (field: string): FieldVisibility =>
+    field === 'autoMerge' ? autoMergeVisibility
+      : field === 'autoReleaseNoImpact' ? autoReleaseNoImpactVisibility
+        : generateVisibility
   const { entry: labelsFc } = useFieldConfigEntry('component.labels')
   // Section send-gating visibilities (Jira / Escrow).
   const { entry: releasesInDefaultBranchFc } = useFieldConfigEntry('component.releasesInDefaultBranch')
@@ -326,6 +343,9 @@ function ComponentDetailEditor() {
       archived: false,
       testComponent: false,
       autoRelease: false,
+      generateVulnerabilityIssues: false,
+      autoMerge: false,
+      autoReleaseNoImpact: false,
       parentComponentName: '',
       canBeParent: false,
       releaseManager: [],
@@ -363,6 +383,12 @@ function ComponentDetailEditor() {
       setActiveTab('general')
     }
   }, [activeTab, showSolutionToggle])
+  // The same for Vulnerabilities: once all its fields are hidden the tab is gone, so fall back to General.
+  useEffect(() => {
+    if (activeTab === 'vulnerabilities' && !vulnerabilityTabVisible) {
+      setActiveTab('general')
+    }
+  }, [activeTab, vulnerabilityTabVisible])
 
   // P1-1: re-hydrate the page-level RHF form when the component id CHANGES to a
   // DIFFERENT id — independent of which tab is mounted. GeneralTab's own
@@ -370,16 +396,16 @@ function ComponentDetailEditor() {
   // non-General tab would otherwise leave the form holding A's name/owner/parent
   // and build a spurious patch against B (even a rename B→A). Keyed on id (not
   // the component object) so a same-id sibling-save setQueryData does NOT
-  // form.reset over an in-progress General edit. The FIRST load is intentionally
-  // skipped (we only record the id): GeneralTab is the default-mounted tab and
-  // owns initial hydration (its own reset to the server values, on a pristine form).
+  // form.reset over an in-progress General edit. On the first load GeneralTab (the default tab) hydrates
+  // itself on mount; when another tab opens first (a deep link), GeneralTab is not mounted, so the page
+  // hydrates the form here.
   const hydratedIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!component) return
     const prevId = hydratedIdRef.current
     if (prevId === component.id) return
     hydratedIdRef.current = component.id
-    if (prevId === null) return // first load — GeneralTab hydrates on mount
+    if (prevId === null && activeTab === 'general') return // first load on General: GeneralTab hydrates on mount
     form.reset(mapComponentToForm(component))
     form.clearErrors()
     // A conflict banner belongs to the component that was being saved when it
@@ -390,7 +416,7 @@ function ComponentDetailEditor() {
     setBuildConflict(null)
     // `form` is a stable RHF ref (never changes identity); listed for
     // exhaustive-deps lint only — the id ref-compare is the real gate.
-  }, [component, form])
+  }, [component, form, activeTab])
 
   // ── Section state hooks (the five ex-useState tabs). Each owns its local
   // state + last-saved snapshot and contributes a payload slice + dirty flag.
@@ -423,6 +449,26 @@ function ComponentDetailEditor() {
   const supportedVersionsSection = useSupportedVersionsSection(shell.id)
 
   // ── General/Misc slice (RHF touched-not-dirty gate, preserved verbatim) ──
+  // A component external at load reads its opt-in as On (external). Turning its External switch OFF
+  // resets the opt-in to Off (dirty), so the user sees it and can turn it on again. A component
+  // internal at load keeps its stored opt-in through an On -> Off round trip: nothing changes, so
+  // nothing is sent for it.
+  function setExternalWithOptIn(v: boolean) {
+    const wasExternal = distributionSection.state.external
+    distributionSection.setExternal(v)
+    if (wasExternal && !v && (component?.distributionExternal ?? false)) {
+      form.setValue('generateVulnerabilityIssues', false, { shouldDirty: true, shouldTouch: true })
+    }
+  }
+
+  // A field's state for this user, given its opt-in field-config visibility: hidden, or editable /
+  // readonly by the user's rights (isFieldEditableFor).
+  const optInVisibility = (visibility: FieldVisibility, path: string): FieldVisibility =>
+    visibility === 'hidden' ? 'hidden' : isFieldEditableFor(fieldConfigData, path, user) ? 'editable' : 'readonly'
+  // "Interacted" for a form field: dirty OR touched (buildUpdateRequest value-compares what counts).
+  const interacted = (name: keyof GeneralFormValues): boolean =>
+    form.formState.dirtyFields[name] === true || form.formState.touchedFields[name] === true
+
   function buildPatchRequest() {
     if (!component) return null
     return buildUpdateRequest({
@@ -444,15 +490,25 @@ function ComponentDetailEditor() {
           autoReleaseFc.visibility === 'hidden'
             ? 'hidden'
             : isFieldEditableFor(fieldConfigData, 'component.autoRelease', user) ? 'editable' : 'readonly',
+        autoMerge: optInVisibility(autoMergeVisibility, 'component.autoMerge'),
+        autoReleaseNoImpact: optInVisibility(autoReleaseNoImpactVisibility, 'component.autoReleaseNoImpact'),
+        generateVulnerabilityIssues: optInVisibility(generateVisibility, 'component.generateVulnerabilityIssues'),
       },
+      external: distributionSection.state.external,
       dirtyFields: {
         // "Interacted" (dirty OR touched): GeneralTab hydrates with reset, so the server value is
         // RHF's default and a real change reads as dirty; the touched branch is a safety net for
         // a clear back to the blank form default before hydration. buildUpdateRequest
         // value-compares, so an untouched switch still never sends a stale value.
-        solution: form.formState.dirtyFields.solution === true || form.formState.touchedFields.solution === true,
+        solution: interacted('solution'),
         autoRelease:
-          form.formState.dirtyFields.autoRelease === true || form.formState.touchedFields.autoRelease === true,
+          interacted('autoRelease'),
+        generateVulnerabilityIssues:
+          interacted('generateVulnerabilityIssues'),
+        autoMerge:
+          interacted('autoMerge'),
+        autoReleaseNoImpact:
+          interacted('autoReleaseNoImpact'),
         // `systems` is a multi-value array field — same dirty shape as labels
         // (isFieldDirty handles RHF's collapsed-boolean-or-array form; the
         // second branch keeps the clear-all case value-compare can't see).
@@ -463,20 +519,16 @@ function ComponentDetailEditor() {
             ((component.systems?.length ?? 0) > 0) &&
             ((form.getValues('systems')?.length ?? 0) === 0)),
         displayName:
-          form.formState.dirtyFields.displayName === true ||
-          form.formState.touchedFields.displayName === true,
+          interacted('displayName'),
         // componentOwner / clientCode / copyright: pass "interacted" (dirty OR touched) like
         // displayName so buildUpdateRequest's value-compare catches a clear back to '' (RHF's
         // clear-to-default blind-spot) while a pristine/pre-hydration form omits the field.
         componentOwner:
-          form.formState.dirtyFields.componentOwner === true ||
-          form.formState.touchedFields.componentOwner === true,
+          interacted('componentOwner'),
         clientCode:
-          form.formState.dirtyFields.clientCode === true ||
-          form.formState.touchedFields.clientCode === true,
+          interacted('clientCode'),
         copyright:
-          form.formState.dirtyFields.copyright === true ||
-          form.formState.touchedFields.copyright === true,
+          interacted('copyright'),
         // Array fields: isFieldDirty handles RHF's collapsed-boolean OR per-element-array
         // dirtyFields shape (the shape flips to array once any component subscribes
         // formState.isDirty — see dirtyField.ts). The second branch keeps the clear-all
@@ -772,9 +824,14 @@ function ComponentDetailEditor() {
         // on a per-range row shows in its (closed) editor, so it keeps the toast.
         let anyFieldMapped = vcsSection.applyServerErrors(fieldErrors, sentOverrideIds)
         let switchTo: string | null = null
+        // The Vulnerabilities tab is absent when both of its fields are hidden: its 400s then have
+        // no inline slot and no tab to switch to, so they fall through to the toast.
         for (const [field, message] of fieldErrors) {
           const isGeneral = (GENERAL_TAB_FIELDS as ReadonlyArray<string>).includes(field)
-          const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease'
+          const isVulnerabilityField = field === 'autoMerge' || field === 'generateVulnerabilityIssues' || field === 'autoReleaseNoImpact'
+          const vulnerabilityFieldHidden = isVulnerabilityField && vulnerabilityFieldVisibility(field) === 'hidden'
+          const isOtherTab = (MISC_TAB_FIELDS as ReadonlyArray<string>).includes(field) || field === 'autoRelease' ||
+            (isVulnerabilityField && !vulnerabilityFieldHidden)
           // `labels` is a page-level RHF field edited in the always-visible
           // header (not a tab), so it isn't in GENERAL_TAB_FIELDS. Map its 400
           // to form.setError anyway → HeaderLabelsEditor shows it inline instead
@@ -786,7 +843,7 @@ function ComponentDetailEditor() {
           }
           // First non-General offending field decides the section to switch to.
           if (switchTo === null && !(isGeneral && !isOtherTab)) {
-            const target = sectionForField(field)
+            const target = vulnerabilityFieldHidden ? null : sectionForField(field)
             // Normally 'general' isn't a switch target (RHF general fields render
             // inline on the default tab). But section-state fields mapped to
             // General (the Classification Explicit/External toggles, which are NOT
@@ -1213,6 +1270,8 @@ function ComponentDetailEditor() {
                   { value: 'vcs', label: 'VCS', count: vcsCount },
                   { value: 'jira', label: 'Jira', count: br?.jira ? 1 : 0 },
                   ...(autoReleaseFc.visibility !== 'hidden' ? [{ value: 'release-process', label: 'Release Process' }] : []),
+                  // The tab shows while at least one of its fields is visible.
+                  ...(vulnerabilityTabVisible ? [{ value: 'vulnerabilities', label: 'Vulnerabilities' }] : []),
                   { value: 'escrow', label: 'Escrow', count: br?.escrow ? 1 : 0 },
                   { value: 'documentation', label: 'Documentation', count: docsCount },
                 ],
@@ -1280,7 +1339,7 @@ function ComponentDetailEditor() {
                     explicit: distributionSection.state.explicit,
                     external: distributionSection.state.external,
                     setExplicit: distributionSection.setExplicit,
-                    setExternal: distributionSection.setExternal,
+                    setExternal: setExternalWithOptIn,
                   }}
                 />
               </EditSurface>
@@ -1348,6 +1407,15 @@ function ComponentDetailEditor() {
                 <ReleaseProcessTab form={form} />
               </EditSurface>
             </TabsContent>
+
+            {/* Not mounted at all while all three vulnerability fields are hidden: nothing of it renders. */}
+            {vulnerabilityTabVisible && (
+              <TabsContent value="vulnerabilities">
+                <EditSurface canEdit={canEdit} label="Vulnerabilities">
+                  <VulnerabilityAutomationTab form={form} external={distributionSection.state.external} />
+                </EditSurface>
+              </TabsContent>
+            )}
 
             <TabsContent value="misc">
               <EditSurface canEdit={canEdit} label="Misc">

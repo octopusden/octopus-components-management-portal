@@ -52,6 +52,14 @@ describe('parseFilterParams', () => {
     expect(state.filter.autoRelease).toBeUndefined()
   })
 
+  it('parses generateVulnerabilityIssues and autoMerge tri-state params', () => {
+    const { filter } = parseFilterParams(new URLSearchParams('generateVulnerabilityIssues=true&autoMerge=false'))
+    expect(filter.generateVulnerabilityIssues).toBe(true)
+    expect(filter.autoMerge).toBe(false)
+    expect(parseFilterParams(new URLSearchParams('')).filter.generateVulnerabilityIssues).toBeUndefined()
+    expect(parseFilterParams(new URLSearchParams('')).filter.autoMerge).toBeUndefined()
+  })
+
   it('parses archived=true', () => {
     expect(parseFilterParams(new URLSearchParams('archived=true')).filter.archived).toBe(true)
   })
@@ -119,6 +127,9 @@ describe('serializeFilterState', () => {
     expect(
       serializeFilterState({ filter: { archived: false, autoRelease: false }, preset: null }).get('autoRelease'),
     ).toBe('false')
+    const vuln = serializeFilterState({ filter: { generateVulnerabilityIssues: true, autoMerge: false }, preset: null })
+    expect(vuln.get('generateVulnerabilityIssues')).toBe('true')
+    expect(vuln.get('autoMerge')).toBe('false')
   })
 
   it('writes the preset when present', () => {

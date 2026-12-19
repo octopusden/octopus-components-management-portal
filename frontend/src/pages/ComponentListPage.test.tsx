@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,6 +9,12 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { User } from '@/lib/auth'
 import type { ComponentFilter, ComponentSummary, Page } from '@/lib/types'
 import { ApiError } from '@/lib/api'
+
+// Field-config state for the list: loading by default (the opt-in filters are hidden while it loads).
+const mockFieldConfigState = vi.hoisted(() => ({
+  value: { data: undefined as unknown, isLoading: true, isError: false },
+}))
+vi.mock('../hooks/useAdminConfig', () => ({ useFieldConfig: () => mockFieldConfigState.value }))
 
 // ── mocks ─────────────────────────────────────────────────────────────────────
 //
@@ -258,6 +264,7 @@ function renderPage(initialEntries: string[] = ['/components']) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockFieldConfigState.value = { data: undefined, isLoading: true, isError: false }
   // Validation Problems is admin-mode only. Default adminMode OFF so the
   // baseline tests (New Component gating, error rendering, copy) see the list
   // exactly as a non-admin would — no validation UI. The dedicated Validation
@@ -829,5 +836,42 @@ describe('ComponentListPage — Validation Problems', () => {
       // The problems-set hook is gated on (showProblemsOnly && isAdmin) → false.
       expect(mockedUseComponentsWithProblems).toHaveBeenCalledWith(false)
     })
+  })
+})
+
+describe('ComponentListPage — a hidden vulnerability filter never applies from the URL', () => {
+  it('?generateVulnerabilityIssues and ?autoMerge are not sent to the query while the fields are hidden', () => {
+    renderPage(['/components?generateVulnerabilityIssues=true&autoMerge=true&search=x'])
+    const filter = mockedUseComponents.mock.calls.at(-1)![0]!.filter
+    expect(filter).not.toHaveProperty('generateVulnerabilityIssues')
+    expect(filter).not.toHaveProperty('autoMerge')
+    expect(filter?.search).toBe('x')
+  })
+})
+
+describe('ComponentListPage — a hidden opt-in filter in the URL is removed once field-config resolves', () => {
+  const searchOf = () => screen.getByTestId('loc-search').textContent ?? ''
+
+  it('while field-config loads, the URL keeps the filter (a valid deep link survives the load)', () => {
+    renderPage(['/components?generateVulnerabilityIssues=true&search=x'])
+    expect(searchOf()).toContain('generateVulnerabilityIssues=true')
+  })
+
+  it('a failed field-config read keeps the URL, but the hidden filter still does not query', () => {
+    mockFieldConfigState.value = { data: undefined, isLoading: false, isError: true }
+    renderPage(['/components?generateVulnerabilityIssues=true&search=x'])
+    expect(searchOf()).toContain('generateVulnerabilityIssues=true')
+    expect(mockedUseComponents.mock.calls.at(-1)![0]!.filter).not.toHaveProperty('generateVulnerabilityIssues')
+  })
+
+  it('once field-config resolves without the field, the URL drops it and keeps the other filters', async () => {
+    mockFieldConfigState.value = {
+      data: { component: { autoMerge: { visibility: 'editable' } } },
+      isLoading: false,
+      isError: false,
+    }
+    renderPage(['/components?generateVulnerabilityIssues=true&search=x'])
+    await waitFor(() => expect(searchOf()).not.toContain('generateVulnerabilityIssues'))
+    expect(searchOf()).toContain('search=x')
   })
 })

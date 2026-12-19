@@ -44,6 +44,9 @@ function makeValues(overrides: Partial<GeneralFormValues> = {}): GeneralFormValu
     parentComponentName: '',
     canBeParent: false,
     autoRelease: false,
+    generateVulnerabilityIssues: false,
+    autoMerge: false,
+    autoReleaseNoImpact: false,
     releaseManager: [],
     securityChampion: [],
     copyright: '',
@@ -64,6 +67,9 @@ const EDITABLE: FieldVisibilities = {
   copyright: 'editable',
   canBeParent: 'editable',
   autoRelease: 'editable',
+  autoMerge: 'editable',
+  generateVulnerabilityIssues: 'editable',
+  autoReleaseNoImpact: 'editable',
   labels: 'editable',
   solution: 'editable',
 }
@@ -73,6 +79,7 @@ const NO_DIRTY: DirtyFlags = {}
 describe('buildUpdateRequest — contract baseline', () => {
   it('untouched form on an empty component emits clearGroup:false + version + omits volatile fields', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent(),
       values: makeValues(),
       visibilities: EDITABLE,
@@ -94,6 +101,7 @@ describe('buildUpdateRequest — contract baseline', () => {
 describe('buildUpdateRequest — field-config hidden visibility', () => {
   it('hidden displayName + componentOwner + systems + clientCode + labels → fields omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent(),
       values: makeValues({
         displayName: 'X',
@@ -126,6 +134,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
   // buildUpdateRequest then value-compares against the persisted displayName.
   it('clear (interacted, blank, server had a value) → emits "" (server clears to null)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: 'Service Alpha' }),
       values: makeValues({ displayName: '' }),
       visibilities: EDITABLE,
@@ -136,6 +145,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
 
   it('unchanged (interacted but equal to persisted) → omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: 'Service Alpha' }),
       values: makeValues({ displayName: 'Service Alpha' }),
       visibilities: EDITABLE,
@@ -146,6 +156,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
 
   it('edit (interacted, new distinct value) → emits the trimmed value', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: 'Service Alpha' }),
       values: makeValues({ displayName: '  New Name  ' }),
       visibilities: EDITABLE,
@@ -156,6 +167,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
 
   it('set on a component whose displayName was null → emits the value', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: null }),
       values: makeValues({ displayName: 'First Name' }),
       visibilities: EDITABLE,
@@ -166,6 +178,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
 
   it('not interacted (dirty/touched false) → omitted regardless of value (pre-hydration safety)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: 'Service Alpha' }),
       values: makeValues({ displayName: '' }),
       visibilities: EDITABLE,
@@ -176,6 +189,7 @@ describe('buildUpdateRequest — displayName (nullable + value-compare)', () => 
 
   it('hidden field-config + interacted → omitted (hidden never written)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ displayName: 'Service Alpha' }),
       values: makeValues({ displayName: 'Changed' }),
       visibilities: { ...EDITABLE, displayName: 'hidden' },
@@ -223,6 +237,7 @@ describe.each(CLEARABLE_SCALARS)(
   ({ comp, vals, dirty, hidden, read }) => {
     it('clear (interacted, blank, server had a value) → emits "" (server clears to null)', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp('old-value')),
         values: makeValues(vals('')),
         visibilities: EDITABLE,
@@ -233,6 +248,7 @@ describe.each(CLEARABLE_SCALARS)(
 
     it('unchanged (interacted but equal to persisted) → omitted', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp('same')),
         values: makeValues(vals('same')),
         visibilities: EDITABLE,
@@ -243,6 +259,7 @@ describe.each(CLEARABLE_SCALARS)(
 
     it('edit (interacted, new distinct value) → emits the trimmed value', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp('old')),
         values: makeValues(vals('  New Value  ')),
         visibilities: EDITABLE,
@@ -253,6 +270,7 @@ describe.each(CLEARABLE_SCALARS)(
 
     it('set on a component whose value was null → emits the value', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp(null)),
         values: makeValues(vals('First Value')),
         visibilities: EDITABLE,
@@ -263,6 +281,7 @@ describe.each(CLEARABLE_SCALARS)(
 
     it('not interacted (dirty/touched false) → omitted regardless of value (pre-hydration safety)', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp('old')),
         values: makeValues(vals('')),
         visibilities: EDITABLE,
@@ -273,6 +292,7 @@ describe.each(CLEARABLE_SCALARS)(
 
     it('hidden field-config + interacted → omitted (hidden never written)', () => {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent(comp('old')),
         values: makeValues(vals('changed')),
         visibilities: hidden(),
@@ -286,6 +306,7 @@ describe.each(CLEARABLE_SCALARS)(
 describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () => {
   it('solution form-default false on server-null component is omitted when not dirty', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ solution: null }),
       values: makeValues({ solution: false }),
       visibilities: EDITABLE,
@@ -296,6 +317,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
 
   it('solution form value true with dirtyFields.solution=true is forwarded', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ solution: null }),
       values: makeValues({ solution: true }),
       visibilities: EDITABLE,
@@ -307,6 +329,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
   it('solution is omitted even when dirty if field-config marks it hidden or readonly', () => {
     for (const visibility of ['hidden', 'readonly'] as const) {
       const req = buildUpdateRequest({
+      external: false,
         component: makeComponent({ solution: null }),
         values: makeValues({ solution: true }),
         visibilities: { ...EDITABLE, solution: visibility },
@@ -320,6 +343,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
     // Form default is `systems: []`. Without the dirty-gate a pre-hydration
     // Save would emit `systems: []` and wipe the server's list.
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['SYS1'] }),
       values: makeValues({ systems: []}),
       visibilities: EDITABLE,
@@ -333,6 +357,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
     // all" user intent, not an error — REPLACE-empty is emitted rather than
     // omitted.
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['SYS1'] }),
       values: makeValues({ systems: []}),
       visibilities: EDITABLE,
@@ -343,6 +368,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
 
   it('systems populated + dirty → forwards the canonicalized array on the wire', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['OLD'] }),
       values: makeValues({ systems: ['SYS1'] }),
       visibilities: EDITABLE,
@@ -356,6 +382,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
     // whitespace-only entry. Trim it away → effectively empty → the same
     // explicit-clear path as an empty array.
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['SYS1'] }),
       values: makeValues({ systems: ['   '] }),
       visibilities: EDITABLE,
@@ -366,6 +393,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
 
   it('empty docs + had prior + not dirty → omits; same for artifactIds', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({
         docs: [{ id: 'd-1', docComponentKey: 'docs-a', majorVersion: '1.x', sortOrder: 0 }],
         artifactIds: [{ id: 'a-1', groupPattern: 'org.x', mode: 'ALL', artifactTokens: [] }],
@@ -380,6 +408,7 @@ describe('buildUpdateRequest — dirtyFields gating (pre-hydration safety)', () 
 
   it('empty docs + had prior + dirty → emits []; same for artifactIds', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({
         docs: [{ id: 'd-1', docComponentKey: 'docs-a', majorVersion: '1.x', sortOrder: 0 }],
         artifactIds: [{ id: 'a-1', groupPattern: 'org.x', mode: 'ALL', artifactTokens: [] }],
@@ -401,6 +430,7 @@ describe('buildUpdateRequest — autoRelease', () => {
     dirty = true,
   ) =>
     buildUpdateRequest({
+      external: false,
       component: makeComponent({ autoRelease: compAuto }),
       values: makeValues({ autoRelease: formAuto }),
       visibilities: { ...EDITABLE, autoRelease: vis },
@@ -427,6 +457,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('canBeParent unchanged → omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ canBeParent: true }),
       values: makeValues({ canBeParent: true }),
       visibilities: EDITABLE,
@@ -437,6 +468,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('canBeParent toggled → emitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ canBeParent: false }),
       values: makeValues({ canBeParent: true }),
       visibilities: EDITABLE,
@@ -447,6 +479,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('testComponent: unchanged → omitted, toggled → emitted (value-compared like canBeParent)', () => {
     const unchanged = buildUpdateRequest({
+      external: false,
       component: makeComponent({ testComponent: true }),
       values: makeValues({ testComponent: true }),
       visibilities: EDITABLE,
@@ -454,6 +487,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
     })
     expect(unchanged.testComponent).toBeUndefined()
     const toggled = buildUpdateRequest({
+      external: false,
       component: makeComponent({ testComponent: true }),
       values: makeValues({ testComponent: false }),
       visibilities: EDITABLE,
@@ -464,6 +498,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('clearing a parent emits clearParent:true (+ parentComponentName:null)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ parentComponentName: 'parent-svc' }),
       values: makeValues({ parentComponentName: '' }),
       visibilities: EDITABLE,
@@ -475,6 +510,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('setting a parent does NOT emit clearParent', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ parentComponentName: null }),
       values: makeValues({ parentComponentName: 'parent-svc' }),
       visibilities: EDITABLE,
@@ -486,6 +522,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('no prior parent + empty value → neither clearParent nor parentComponentName', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ parentComponentName: null }),
       values: makeValues({ parentComponentName: '' }),
       visibilities: EDITABLE,
@@ -497,6 +534,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('FC-hidden canBeParent is never emitted even when changed', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ canBeParent: false }),
       values: makeValues({ canBeParent: true }),
       visibilities: { ...EDITABLE, canBeParent: 'hidden' },
@@ -507,6 +545,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 
   it('group is never set or cleared from the editor (server-derived)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ group: { groupKey: 'org.example.legacy', isFake: false, role: 'MEMBER' } }),
       values: makeValues(),
       visibilities: EDITABLE,
@@ -520,6 +559,7 @@ describe('buildUpdateRequest — canBeParent + clearParent (items 1/2 + 4)', () 
 describe('buildUpdateRequest — list cleanup', () => {
   it('docs rows with blank docComponentKey are dropped; majorVersion blank → null', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent(),
       values: makeValues({
         docs: [
@@ -539,6 +579,7 @@ describe('buildUpdateRequest — list cleanup', () => {
 
   it('artifactIds mappings with no group token are dropped; the rest map to ownership requests', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent(),
       values: makeValues({
         artifactIds: [
@@ -558,6 +599,7 @@ describe('buildUpdateRequest — list cleanup', () => {
 
   it('ownership NOT dirty → artifactIds omitted even when mappings are present (unrelated General save must not full-replace ownership)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({
         artifactIds: [{ id: 'a-1', groupPattern: 'org.y', mode: 'EXPLICIT', artifactTokens: ['svc-a'] }],
       }),
@@ -577,6 +619,7 @@ describe('buildUpdateRequest — list cleanup', () => {
 describe('buildUpdateRequest — name / parentComponentName', () => {
   it('unchanged name → omitted; renamed → trimmed value sent', () => {
     const req1 = buildUpdateRequest({
+      external: false,
       component: makeComponent({ name: 'svc-alpha' }),
       values: makeValues({ name: 'svc-alpha' }),
       visibilities: EDITABLE,
@@ -584,6 +627,7 @@ describe('buildUpdateRequest — name / parentComponentName', () => {
     })
     expect(req1.name).toBeUndefined()
     const req2 = buildUpdateRequest({
+      external: false,
       component: makeComponent({ name: 'svc-alpha' }),
       values: makeValues({ name: '  svc-beta  ' }),
       visibilities: EDITABLE,
@@ -596,6 +640,7 @@ describe('buildUpdateRequest — name / parentComponentName', () => {
     const stored = makeComponent({ parentComponentName: 'parent' })
     expect(
       buildUpdateRequest({
+      external: false,
         component: stored,
         values: makeValues({ parentComponentName: 'parent' }),
         visibilities: EDITABLE,
@@ -604,6 +649,7 @@ describe('buildUpdateRequest — name / parentComponentName', () => {
     ).toBeUndefined()
     expect(
       buildUpdateRequest({
+      external: false,
         component: stored,
         values: makeValues({ parentComponentName: '' }),
         visibilities: EDITABLE,
@@ -612,6 +658,7 @@ describe('buildUpdateRequest — name / parentComponentName', () => {
     ).toBeNull()
     expect(
       buildUpdateRequest({
+      external: false,
         component: stored,
         values: makeValues({ parentComponentName: 'new-parent' }),
         visibilities: EDITABLE,
@@ -630,6 +677,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
 
   it('(labels-a) form mounts with labels: [], untouched, save → labels omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ labels: ['backend', 'internal'] }),
       values: makeValues({ labels: [] }),
       visibilities: EDITABLE,
@@ -653,6 +701,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
     // empty array, emit `labels: []` regardless of how the caller arrived
     // at the dirty flag.
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ labels: ['backend'] }),
       values: makeValues({ labels: [] }),
       visibilities: EDITABLE,
@@ -663,6 +712,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
 
   it('(labels-c) user adds a label → dirty + non-empty → array forwarded', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ labels: [] }),
       values: makeValues({ labels: ['backend'] }),
       visibilities: EDITABLE,
@@ -673,6 +723,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
 
   it('(systems-a) form mounts with systems: [], untouched, save → systems omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['SYS1'] }),
       values: makeValues({ systems: []}),
       visibilities: EDITABLE,
@@ -683,6 +734,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
 
   it('(systems-b) user removes all systems → dirty + empty → systems:[] (explicit clear)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: ['SYS1'] }),
       values: makeValues({ systems: []}),
       visibilities: EDITABLE,
@@ -693,6 +745,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
 
   it('(systems-c) user adds a system → dirty + non-empty → array forwarded', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ systems: [] }),
       values: makeValues({ systems: ['SYS1'] }),
       visibilities: EDITABLE,
@@ -707,6 +760,7 @@ describe('buildUpdateRequest — labels + systems dirty-gate matrix (ui-swift-sl
     // useEffect populates labels from the server side before any real edit,
     // so a real "user added labels" save always sets dirty.
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ labels: ['backend'] }),
       values: makeValues({ labels: ['backend'] }),
       visibilities: EDITABLE,
@@ -723,6 +777,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('pre-hydration no-clobber: form mounts [], NOT dirty, server had values → omitted', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: ['alice', 'bob'], securityChampion: ['carol'] }),
       values: makeValues({ releaseManager: [], securityChampion: [] }),
       visibilities: EDITABLE,
@@ -734,6 +789,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('edit: user adds people → dirty + non-empty → ordered array forwarded', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: [] }),
       values: makeValues({ releaseManager: ['alice', 'bob'] }),
       visibilities: EDITABLE,
@@ -744,6 +800,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('reorder: dirty + reordered array → order preserved on the wire', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: ['alice', 'bob', 'carol'] }),
       values: makeValues({ releaseManager: ['carol', 'alice', 'bob'] }),
       visibilities: EDITABLE,
@@ -754,6 +811,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('explicit clear: dirty + [] + server had values → emits [] (REPLACE-empty)', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: ['alice'], securityChampion: ['carol'] }),
       values: makeValues({ releaseManager: [], securityChampion: [] }),
       visibilities: EDITABLE,
@@ -765,6 +823,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('canonicalizes: trim + drop-blank + keep-first dedupe, order preserved', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: [] }),
       values: makeValues({ releaseManager: [' alice ', '', 'alice', 'bob', '  '] }),
       visibilities: EDITABLE,
@@ -775,6 +834,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('hidden visibility → omitted even when dirty + non-empty', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ releaseManager: [] }),
       values: makeValues({ releaseManager: ['alice'] }),
       visibilities: { ...EDITABLE, releaseManager: 'hidden' },
@@ -785,6 +845,7 @@ describe('buildUpdateRequest — releaseManager / securityChampion multi-value (
 
   it('securityChampion mirrors releaseManager: edit forwards the ordered array', () => {
     const req = buildUpdateRequest({
+      external: false,
       component: makeComponent({ securityChampion: [] }),
       values: makeValues({ securityChampion: ['carol', 'dave'] }),
       visibilities: EDITABLE,
@@ -805,6 +866,7 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       name: 'untouched form',
       req: () =>
         buildUpdateRequest({
+      external: false,
           component: makeComponent(),
           values: makeValues(),
           visibilities: EDITABLE,
@@ -815,6 +877,7 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       name: 'parent set',
       req: () =>
         buildUpdateRequest({
+      external: false,
           component: makeComponent({ parentComponentName: null }),
           values: makeValues({ parentComponentName: 'parent-svc' }),
           visibilities: EDITABLE,
@@ -825,6 +888,7 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       name: 'parent cleared (clearParent path)',
       req: () =>
         buildUpdateRequest({
+      external: false,
           component: makeComponent({ parentComponentName: 'parent-svc' }),
           values: makeValues({ parentComponentName: '' }),
           visibilities: EDITABLE,
@@ -835,6 +899,7 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       name: 'component with an existing (server-derived) group, unchanged',
       req: () =>
         buildUpdateRequest({
+      external: false,
           component: makeComponent({ group: { groupKey: 'org.example.legacy', isFake: false, role: 'MEMBER' } }),
           values: makeValues(),
           visibilities: EDITABLE,
@@ -848,4 +913,124 @@ describe('buildUpdateRequest — clearGroup invariant (ui-swift-sloth §3.5)', (
       expect(req.clearGroup).toBe(false)
     })
   }
+})
+
+describe('buildUpdateRequest — generateVulnerabilityIssues + autoMerge', () => {
+  const run = (
+    opts: {
+      compGen?: boolean
+      formGen?: boolean
+      compAuto?: boolean
+      formAuto?: boolean
+      external?: boolean
+      autoVis?: FieldVisibilities['autoMerge']
+      dirty?: DirtyFlags
+    } = {},
+  ) =>
+    buildUpdateRequest({
+      component: makeComponent({
+        generateVulnerabilityIssues: opts.compGen ?? false,
+        autoMerge: opts.compAuto ?? false,
+      }),
+      values: makeValues({
+        generateVulnerabilityIssues: opts.formGen ?? false,
+        autoMerge: opts.formAuto ?? false,
+      }),
+      visibilities: { ...EDITABLE, autoMerge: opts.autoVis ?? 'editable' },
+      dirtyFields: opts.dirty ?? { generateVulnerabilityIssues: true, autoMerge: true },
+      external: opts.external ?? false,
+    })
+
+  it('external component: never sends generateVulnerabilityIssues false', () => {
+    // The form still holds false (internal before this edit); the wire must not carry it.
+    expect(run({ compGen: true, formGen: false, external: true }).generateVulnerabilityIssues).toBeUndefined()
+    expect(run({ compGen: false, formGen: false, external: true }).generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('internal component: toggled on is sent as true, toggled off as false', () => {
+    expect(run({ compGen: false, formGen: true }).generateVulnerabilityIssues).toBe(true)
+    expect(run({ compGen: true, formGen: false }).generateVulnerabilityIssues).toBe(false)
+  })
+
+  it('internal component: an unchanged or untouched value is omitted', () => {
+    expect(run({ compGen: true, formGen: true }).generateVulnerabilityIssues).toBeUndefined()
+    expect(run({ compGen: true, formGen: false, dirty: { autoMerge: true } }).generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('autoMerge: toggled on and off are sent, unchanged is omitted', () => {
+    expect(run({ compAuto: false, formAuto: true }).autoMerge).toBe(true)
+    expect(run({ compAuto: true, formAuto: false }).autoMerge).toBe(false)
+    expect(run({ compAuto: true, formAuto: true }).autoMerge).toBeUndefined()
+  })
+
+  it('autoMerge: hidden or readonly never reaches the wire', () => {
+    expect(run({ compAuto: false, formAuto: true, autoVis: 'hidden' }).autoMerge).toBeUndefined()
+    expect(run({ compAuto: false, formAuto: true, autoVis: 'readonly' }).autoMerge).toBeUndefined()
+  })
+})
+
+describe('buildUpdateRequest — leaving External (generateVulnerabilityIssues always sent)', () => {
+  const leave = (over: { formGen: boolean; compGen?: boolean; dirty?: DirtyFlags; vis?: FieldVisibilities['generateVulnerabilityIssues'] }) =>
+    buildUpdateRequest({
+      component: makeComponent({ distributionExternal: true, generateVulnerabilityIssues: over.compGen ?? true }),
+      values: makeValues({ generateVulnerabilityIssues: over.formGen }),
+      visibilities: { ...EDITABLE, generateVulnerabilityIssues: over.vis ?? 'editable' },
+      dirtyFields: over.dirty ?? {},
+      external: false,
+    })
+
+  it('external at load, now internal, untouched: sends the form value false', () => {
+    expect(leave({ formGen: false }).generateVulnerabilityIssues).toBe(false)
+  })
+
+  it('external at load, now internal, the user turned the opt-in on: sends true', () => {
+    expect(leave({ formGen: true, dirty: { generateVulnerabilityIssues: true } }).generateVulnerabilityIssues).toBe(true)
+  })
+
+  it('still external, or entering external: never sent', () => {
+    const stays = buildUpdateRequest({
+      component: makeComponent({ distributionExternal: true, generateVulnerabilityIssues: true }),
+      values: makeValues({ generateVulnerabilityIssues: false }),
+      visibilities: EDITABLE,
+      dirtyFields: { generateVulnerabilityIssues: true },
+      external: true,
+    })
+    expect(stays.generateVulnerabilityIssues).toBeUndefined()
+    const enters = buildUpdateRequest({
+      component: makeComponent({ distributionExternal: false, generateVulnerabilityIssues: false }),
+      values: makeValues({ generateVulnerabilityIssues: false }),
+      visibilities: EDITABLE,
+      dirtyFields: {},
+      external: true,
+    })
+    expect(enters.generateVulnerabilityIssues).toBeUndefined()
+  })
+
+  it('leaving External while the opt-in is readonly or hidden: never sent', () => {
+    expect(leave({ formGen: false, vis: 'readonly' }).generateVulnerabilityIssues).toBeUndefined()
+    expect(leave({ formGen: false, vis: 'hidden' }).generateVulnerabilityIssues).toBeUndefined()
+  })
+})
+
+describe('buildUpdateRequest — autoReleaseNoImpact (same contract as autoMerge)', () => {
+  const run = (compVal: boolean, formVal: boolean, vis: FieldVisibilities['autoReleaseNoImpact'] = 'editable', dirty = true) =>
+    buildUpdateRequest({
+      component: makeComponent({ autoReleaseNoImpact: compVal }),
+      values: makeValues({ autoReleaseNoImpact: formVal }),
+      visibilities: { ...EDITABLE, autoReleaseNoImpact: vis },
+      dirtyFields: { autoReleaseNoImpact: dirty },
+      external: false,
+    })
+
+  it('toggled on is sent true, toggled off is sent false, unchanged is omitted', () => {
+    expect(run(false, true).autoReleaseNoImpact).toBe(true)
+    expect(run(true, false).autoReleaseNoImpact).toBe(false)
+    expect(run(true, true).autoReleaseNoImpact).toBeUndefined()
+  })
+
+  it('hidden or readonly never reaches the wire, and an untouched switch is not sent', () => {
+    expect(run(false, true, 'hidden').autoReleaseNoImpact).toBeUndefined()
+    expect(run(false, true, 'readonly').autoReleaseNoImpact).toBeUndefined()
+    expect(run(true, false, 'editable', false).autoReleaseNoImpact).toBeUndefined()
+  })
 })

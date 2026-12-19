@@ -18,7 +18,9 @@ import { useSecurityChampions } from '../hooks/useSecurityChampions'
 import { useFieldOptions } from '../hooks/useFieldOptions'
 import {
   useFieldConfigEntry,
+  useOptInFieldVisibility,
   searchabilityFor,
+  type FieldVisibility,
   type Searchable,
   type FieldConfigEntry,
 } from '../hooks/useFieldConfig'
@@ -453,6 +455,13 @@ export function ComponentFilters({
   const { entry: parentEntry } = useFieldConfigEntry('component.parentComponentName')
   const { entry: canBeParentEntry } = useFieldConfigEntry('component.canBeParent')
   const { entry: autoReleaseEntry } = useFieldConfigEntry('component.autoRelease')
+  const { entry: generateVulnerabilityIssuesEntry } = useFieldConfigEntry('component.generateVulnerabilityIssues')
+  const { entry: autoMergeEntry } = useFieldConfigEntry('component.autoMerge')
+  // Opt-in fields: no filter while the field is hidden, loading, failed, or not named by field-config.
+  const generateVisibility = useOptInFieldVisibility('component.generateVulnerabilityIssues')
+  const autoMergeVisibility = useOptInFieldVisibility('component.autoMerge')
+  const autoReleaseNoImpactVisibility = useOptInFieldVisibility('component.autoReleaseNoImpact')
+  const { entry: autoReleaseNoImpactEntry } = useFieldConfigEntry('component.autoReleaseNoImpact')
   const { entry: groupKeyEntry } = useFieldConfigEntry('component.groupKey')
   const { entry: releaseManagerEntry } = useFieldConfigEntry('component.releaseManager')
   const { entry: securityChampionEntry } = useFieldConfigEntry('component.securityChampion')
@@ -466,6 +475,9 @@ export function ComponentFilters({
   // A field's effective search placement; `'None'` hides the control entirely.
   const place = (path: string, entry: FieldConfigEntry): Searchable =>
     searchabilityFor(path, entry)
+  // A field-config hidden field has no filter at all.
+  const hiddenPlace = (visibility: FieldVisibility, p: Searchable): Searchable =>
+    visibility === 'hidden' ? 'None' : p
   const systemPlace = place('component.system', systemEntry)
   const buildSystemPlace = place('buildSystem', buildSystemEntry)
   const labelsPlace = place('component.labels', labelsFilterEntry)
@@ -503,7 +515,7 @@ export function ComponentFilters({
     />
   )
 
-  const tri = (key: 'solution' | 'autoRelease' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
+  const tri = (key: 'solution' | 'autoRelease' | 'generateVulnerabilityIssues' | 'autoMerge' | 'autoReleaseNoImpact' | 'jiraTechnical' | 'canBeParent' | 'distributionExplicit' | 'distributionExternal', label: string) => (
     <TriStateFilter label={label} value={filter[key]} onChange={(v) => onFilterChange({ ...filter, [key]: v })} />
   )
 
@@ -605,6 +617,24 @@ export function ComponentFilters({
       active: filter.autoRelease !== undefined, cleared: { autoRelease: undefined },
       control: tri('autoRelease', 'Auto release'),
       editor: tri('autoRelease', 'Auto release'),
+    },
+    {
+      id: 'generateVulnerabilityIssues', label: 'Generate Vulnerability Issues', group: 'Structure', place: hiddenPlace(generateVisibility, place('component.generateVulnerabilityIssues', generateVulnerabilityIssuesEntry)),
+      active: filter.generateVulnerabilityIssues !== undefined, cleared: { generateVulnerabilityIssues: undefined },
+      control: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
+      editor: tri('generateVulnerabilityIssues', 'Generate Vulnerability Issues'),
+    },
+    {
+      id: 'autoMerge', label: 'Automatic merge of no-impact fixes', group: 'Structure', place: hiddenPlace(autoMergeVisibility, place('component.autoMerge', autoMergeEntry)),
+      active: filter.autoMerge !== undefined, cleared: { autoMerge: undefined },
+      control: tri('autoMerge', 'Automatic merge of no-impact fixes'),
+      editor: tri('autoMerge', 'Automatic merge of no-impact fixes'),
+    },
+    {
+      id: 'autoReleaseNoImpact', label: 'Automatic release of no-impact fixes', group: 'Structure', place: hiddenPlace(autoReleaseNoImpactVisibility, place('component.autoReleaseNoImpact', autoReleaseNoImpactEntry)),
+      active: filter.autoReleaseNoImpact !== undefined, cleared: { autoReleaseNoImpact: undefined },
+      control: tri('autoReleaseNoImpact', 'Automatic release of no-impact fixes'),
+      editor: tri('autoReleaseNoImpact', 'Automatic release of no-impact fixes'),
     },
     {
       id: 'javaVersion', label: 'Java version', group: 'Build & VCS', place: place('build.javaVersion', javaVersionEntry),

@@ -45,6 +45,9 @@ const FIELD_LABELS: Record<string, string> = {
   archived: 'Archived',
   testComponent: 'Test component',
   autoRelease: 'Auto release',
+  generateVulnerabilityIssues: 'Generate Vulnerability Issues',
+  autoMerge: 'Automatic merge of no-impact fixes',
+  autoReleaseNoImpact: 'Automatic release of no-impact fixes',
   parentComponentName: 'Parent Component',
   canBeParent: 'Can be a parent',
   releaseManager: 'Release Managers',
@@ -69,6 +72,12 @@ function priorValueFor(component: ComponentDetail, key: string): unknown {
     case 'archived': return component.archived
     case 'testComponent': return component.testComponent ?? false
     case 'autoRelease': return component.autoRelease ?? false
+    // A component that was external at load reads On (external): leaving External sends the
+    // opt-in, so Review shows On (external) -> Off/On and the slice is dirty even when equal.
+    case 'generateVulnerabilityIssues':
+      return component.distributionExternal ? 'On (external)' : (component.generateVulnerabilityIssues ?? false)
+    case 'autoMerge': return component.autoMerge ?? false
+    case 'autoReleaseNoImpact': return component.autoReleaseNoImpact ?? false
     case 'parentComponentName': return component.parentComponentName
     case 'canBeParent': return component.canBeParent ?? false
     case 'releaseManager': return component.releaseManager ?? []
