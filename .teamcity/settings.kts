@@ -2,6 +2,7 @@ import jetbrains.buildServer.configs.kotlin.*
 import jetbrains.buildServer.configs.kotlin.buildFeatures.XmlReport
 import jetbrains.buildServer.configs.kotlin.buildFeatures.freeDiskSpace
 import jetbrains.buildServer.configs.kotlin.buildFeatures.xmlReport
+import jetbrains.buildServer.configs.kotlin.buildSteps.script
 import jetbrains.buildServer.configs.kotlin.triggers.finishBuildTrigger
 
 version = "2025.03"
@@ -124,6 +125,17 @@ object id15E2eAuto : BuildType({
         // and available to the gradle template if it needs to tag
         // artefacts.
         param("BUILD_VERSION", "${id10CompileUtAuto.depParamRefs.buildNumber}")
+    }
+
+    steps {
+        // The template's "Calculate build parameters" step (RUNNER_1720) sets the build
+        // number from this configuration's own counter; set it back to the [1.0] number.
+        script {
+            name = "Pin chain build number"
+            id = "PIN_BUILD_NUMBER"
+            scriptContent = "echo \"##teamcity[buildNumber '%BUILD_VERSION%']\""
+        }
+        stepsOrder = arrayListOf("RUNNER_1720", "PIN_BUILD_NUMBER", "RUNNER_1768")
     }
 
     triggers {
