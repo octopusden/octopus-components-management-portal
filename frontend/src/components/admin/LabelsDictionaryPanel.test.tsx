@@ -288,6 +288,54 @@ describe('LabelsDictionaryPanel — edit', () => {
     )
   })
 
+  it('handles a label with a null description when editing (no trim crash)', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<LabelEntry>()
+    mockUseUpdate.mockReturnValue(m.base as unknown as ReturnType<typeof useUpdateLabel>)
+    mockUseFull.mockReturnValue(
+      buildQuery([
+        { id: 'id-null', value: 'java', description: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
+      ]) as unknown as ReturnType<typeof useLabelsDictionaryFull>,
+    )
+    renderPanel()
+
+    await user.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
+    const dialog = await screen.findByRole('dialog')
+    const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
+    expect(descInput.value).toBe('')
+
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+    await waitFor(() =>
+      expect(m.mutateAsync).toHaveBeenCalledWith({
+        id: 'id-null',
+        body: { value: 'java', description: '' },
+      }),
+    )
+  })
+
+  it('clears an existing description and PATCHes description as empty string', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<LabelEntry>()
+    mockUseUpdate.mockReturnValue(m.base as unknown as ReturnType<typeof useUpdateLabel>)
+    renderPanel()
+
+    await user.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
+    const dialog = await screen.findByRole('dialog')
+    const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
+    expect(descInput.value).toBe('Java 17')
+
+    fireEvent.change(descInput, { target: { value: '' } })
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+    await waitFor(() =>
+      expect(m.mutateAsync).toHaveBeenCalledWith({
+        id: 'id-1',
+        body: { value: 'java-17', description: '' },
+      }),
+    )
+  })
+
   it('shows a 400 validation error from the server in the form dialog on save', async () => {
     const user = userEvent.setup()
     useAdminMode.setState({ enabled: true })

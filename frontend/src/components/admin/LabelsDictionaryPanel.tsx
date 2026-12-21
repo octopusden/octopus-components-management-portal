@@ -79,7 +79,7 @@ function LabelFormDialog({
       return
     }
     try {
-      await onSubmit({ value: form.value.trim(), description: form.description.trim() })
+      await onSubmit({ value: form.value.trim(), description: (form.description ?? '').trim() })
     } catch (e) {
       setError(mutationErrorMessage(e))
     }
@@ -291,7 +291,7 @@ export function LabelsDictionaryPanel() {
             ? 'Change the value or description of this dictionary entry.'
             : 'Add a new value to the labels dictionary.'
         }
-        initial={editing ? { value: editing.value, description: editing.description } : EMPTY_FORM}
+        initial={editing ? { value: editing.value, description: editing.description ?? '' } : EMPTY_FORM}
         submitLabel={editing ? 'Save' : 'Create'}
         submitting={createLabel.isPending || updateLabel.isPending}
         onSubmit={handleSubmit}

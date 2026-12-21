@@ -2396,7 +2396,7 @@ export interface components {
         LabelEntry: {
             /** Format: date-time */
             createdAt: string;
-            description: string;
+            description: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */

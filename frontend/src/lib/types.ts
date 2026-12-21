@@ -1546,7 +1546,7 @@ export const INVOLVEMENT_ROLES: readonly InvolvementRole[] = ['owner', 'releaseM
 export interface LabelEntry {
   id: string
   value: string
-  description: string
+  description: string | null
   createdAt: string
   updatedAt: string
 }
