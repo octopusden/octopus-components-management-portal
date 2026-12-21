@@ -1,23 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, api } from '../lib/api'
+import type { LabelEntry } from '../lib/types'
 
 /**
- * Full dictionary of `labels` reference values, sourced from the master table
- * (NOT the in-use M:N junction surfaced by `/components/meta/labels`). Used
- * by the editor multi-select so users can only attach values that exist in
- * the dictionary.
+ * Full dictionary of `labels` values from the master table (not the in-use
+ * `/components/meta/labels` junction), used by the editor multi-select.
  *
- * Error policy mirrors `useLabels`: CRS may not have shipped the endpoint
- * yet (the companion CRS PR introduces it), so a 404 / 501 resolves to `[]`
- * — the consumer renders an empty popover instead of a hard error. Any
- * other failure (5xx, network) still propagates as `isError: true`.
+ * The deprecated `GET /components/meta/labels/dictionary` is replaced by
+ * `GET /rest/api/4/labels`; we call the new endpoint and map `{value}[] → string[]`
+ * so consumers stay unchanged. 404/501 → `[]` (endpoint not yet shipped).
  */
 export function useLabelsDictionary() {
   return useQuery({
     queryKey: ['meta', 'labels-dictionary'],
     queryFn: async () => {
       try {
-        return await api.get<string[]>('/components/meta/labels/dictionary')
+        const data = await api.get<LabelEntry[]>('/labels')
+        return data.map((l) => l.value)
       } catch (e) {
         if (e instanceof ApiError && (e.status === 404 || e.status === 501)) return [] as string[]
         throw e

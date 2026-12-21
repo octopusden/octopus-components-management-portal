@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 import { useLabelsDictionary } from './useLabelsDictionary'
 import { api, ApiError } from '../lib/api'
+import type { LabelEntry } from '../lib/types'
 
 vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
@@ -20,16 +21,31 @@ function makeWrapper() {
     React.createElement(QueryClientProvider, { client: queryClient }, children)
 }
 
+const ENTRY = (value: string): LabelEntry => ({
+  id: `id-${value}`,
+  value,
+  description: `desc ${value}`,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-02T00:00:00Z',
+})
+
 beforeEach(() => vi.clearAllMocks())
 
 describe('useLabelsDictionary', () => {
-  it('queries /components/meta/labels/dictionary under key [meta, labels-dictionary]', async () => {
-    mockApi.get.mockResolvedValue(['alpha', 'beta'])
-    const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })
+  it('queries /labels under key [meta, labels-dictionary] and maps {value}[] → string[]', async () => {
+    mockApi.get.mockResolvedValue([ENTRY('alpha'), ENTRY('beta')])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = renderHook(() => useLabelsDictionary(), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(QueryClientProvider, { client }, children),
+    })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data).toEqual(['alpha', 'beta'])
     const url = (mockApi.get as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string
-    expect(url).toBe('/components/meta/labels/dictionary')
+    expect(url).toBe('/labels')
+    // Distinct from the full-object key ['meta','labels-dictionary-full'].
+    expect(client.getQueryState(['meta', 'labels-dictionary'])?.status).toBe('success')
+    expect(client.getQueryState(['meta', 'labels-dictionary-full'])).toBeUndefined()
   })
 
   it('treats 404 as an empty dictionary (endpoint not yet shipped)', async () => {
