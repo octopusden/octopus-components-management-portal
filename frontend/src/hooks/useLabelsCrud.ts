@@ -28,9 +28,9 @@ export function useLabelsDictionaryFull() {
 
 function invalidateLabels(queryClient: ReturnType<typeof useQueryClient>) {
   // Both dictionary shapes plus the in-use list (`/components/meta/labels`).
-  queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary'] })
-  queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary-full'] })
-  queryClient.invalidateQueries({ queryKey: ['meta', 'labels'] })
+  void queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary'] }).catch(() => {})
+  void queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary-full'] }).catch(() => {})
+  void queryClient.invalidateQueries({ queryKey: ['meta', 'labels'] }).catch(() => {})
 }
 
 export function useCreateLabel() {

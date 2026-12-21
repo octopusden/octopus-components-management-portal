@@ -133,6 +133,128 @@ function LabelFormDialog({
   )
 }
 
+function LabelsTable({
+  labels,
+  canManage,
+  onEdit,
+  onDelete,
+}: {
+  labels: LabelEntry[]
+  canManage: boolean
+  onEdit: (label: LabelEntry) => void
+  onDelete: (label: LabelEntry) => void
+}) {
+  if (labels.length === 0) {
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Value</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead>Updated</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell colSpan={4} className="text-center text-muted-foreground">
+              No labels yet.
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    )
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Value</TableHead>
+          <TableHead>Description</TableHead>
+          <TableHead>Updated</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {labels.map((label) => (
+          <TableRow key={label.id}>
+            <TableCell>
+              <Badge variant="outline">{label.value}</Badge>
+            </TableCell>
+            <TableCell className="text-muted-foreground">{label.description || '—'}</TableCell>
+            <TableCell>
+              <RelativeTime ts={label.updatedAt} />
+            </TableCell>
+            <TableCell className="text-right">
+              <div className="flex items-center justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={!canManage} onClick={() => onEdit(label)}>
+                  <Pencil className="h-4 w-4" />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  size="sm"
+                  disabled={!canManage}
+                  onClick={() => onDelete(label)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </Button>
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+function DeleteLabelDialog({
+  deleteTarget,
+  isError,
+  errorMessage,
+  isPending,
+  onCancel,
+  onConfirm,
+}: {
+  deleteTarget: LabelEntry | null
+  isError: boolean
+  errorMessage: string
+  isPending: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog
+      open={!!deleteTarget}
+      onOpenChange={(o) => {
+        if (!o) onCancel()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete label</DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete the label “{deleteTarget?.value}”? A value that is still in use by
+            a component cannot be deleted.
+          </DialogDescription>
+        </DialogHeader>
+        {isError && <StatusBanner variant="destructive">{errorMessage}</StatusBanner>}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
+            Cancel
+          </Button>
+          <Button type="button" variant="destructive" onClick={onConfirm} disabled={isPending}>
+            {isPending ? 'Deleting…' : 'Delete'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /**
  * Admin Labels panel — CRUD over the labels dictionary (`/rest/api/4/labels`).
  * Reading is open; create/edit/delete need admin mode armed AND `EDIT_METADATA`.
@@ -166,6 +288,12 @@ export function LabelsDictionaryPanel() {
     setEditing(null)
   }
 
+  const closeDeleteDialog = () => {
+    // Clear any lingering delete error so the next open starts clean.
+    deleteLabel.reset()
+    setDeleteTarget(null)
+  }
+
   const handleDelete = async () => {
     if (!deleteTarget) return
     try {
@@ -175,12 +303,6 @@ export function LabelsDictionaryPanel() {
     } catch {
       // Keep the dialog open; the inline StatusBanner shows the 409/400 reason.
     }
-  }
-
-  const closeDeleteDialog = () => {
-    // Clear any lingering delete error so the next open starts clean.
-    deleteLabel.reset()
-    setDeleteTarget(null)
   }
 
   if (isError) {
@@ -198,8 +320,8 @@ export function LabelsDictionaryPanel() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
-          The full labels dictionary used by the editor multi-select. Create, edit or remove entries; a
-          value that is still in use by a component cannot be deleted.
+          The full labels dictionary used by the editor multi-select. Create, edit or remove entries; a value
+          that is still in use by a component cannot be deleted.
         </p>
         <Button
           type="button"
@@ -218,64 +340,15 @@ export function LabelsDictionaryPanel() {
       {isPending ? (
         <SkeletonBlock className="h-40 w-full" />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Value</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Updated</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {labels.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  No labels yet.
-                </TableCell>
-              </TableRow>
-            ) : (
-              labels.map((label) => (
-                <TableRow key={label.id}>
-                  <TableCell>
-                    <Badge variant="outline">{label.value}</Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{label.description || '—'}</TableCell>
-                  <TableCell>
-                    <RelativeTime ts={label.updatedAt} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!canManage}
-                        onClick={() => {
-                          setEditing(label)
-                          setFormOpen(true)
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive-outline"
-                        size="sm"
-                        disabled={!canManage}
-                        onClick={() => setDeleteTarget(label)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+        <LabelsTable
+          labels={labels}
+          canManage={canManage}
+          onEdit={(label) => {
+            setEditing(label)
+            setFormOpen(true)
+          }}
+          onDelete={(label) => setDeleteTarget(label)}
+        />
       )}
 
       <LabelFormDialog
@@ -297,33 +370,14 @@ export function LabelsDictionaryPanel() {
         onSubmit={handleSubmit}
       />
 
-      <Dialog
-        open={!!deleteTarget}
-        onOpenChange={(o) => {
-          if (!o) closeDeleteDialog()
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete label</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete the label “{deleteTarget?.value}”? A value that is still
-              in use by a component cannot be deleted.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteLabel.isError && (
-            <StatusBanner variant="destructive">{mutationErrorMessage(deleteLabel.error)}</StatusBanner>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeDeleteDialog} disabled={deleteLabel.isPending}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" onClick={() => void handleDelete()} disabled={deleteLabel.isPending}>
-              {deleteLabel.isPending ? 'Deleting…' : 'Delete'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteLabelDialog
+        deleteTarget={deleteTarget}
+        isError={deleteLabel.isError}
+        errorMessage={mutationErrorMessage(deleteLabel.error)}
+        isPending={deleteLabel.isPending}
+        onCancel={closeDeleteDialog}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   )
 }
