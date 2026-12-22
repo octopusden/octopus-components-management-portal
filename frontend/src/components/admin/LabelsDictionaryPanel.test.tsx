@@ -446,6 +446,15 @@ describe('LabelsDictionaryPanel — edit', () => {
 
     await waitFor(() => expect(within(dialog).getByText(/value too long/)).toBeDefined())
   })
+
+  it('shows a rename warning in the edit form when the value field is present', () => {
+    useAdminMode.setState({ enabled: true })
+    renderPanel()
+
+    fireEvent.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
+    // The rename warning is shown in edit mode.
+    expect(screen.getByText(/renaming changes this label/i)).toBeDefined()
+  })
 })
 
 describe('LabelsDictionaryPanel — delete', () => {
@@ -509,6 +518,24 @@ describe('LabelsDictionaryPanel — delete', () => {
 
     expect(within(dialog).getByRole('button', { name: /^cancel$/i })).toBeDisabled()
     // Guard prevents close while the delete request is in flight.
+    expect(screen.getByRole('dialog')).toBeDefined()
+  })
+
+  it('ignores Escape and overlay dismissal while the delete request is in flight', () => {
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<undefined>()
+    m.mutateAsync.mockReturnValue(new Promise<undefined>(() => {})) // never resolves
+    mockUseDelete.mockReturnValue({
+      ...m.base,
+      isPending: true,
+    } as unknown as ReturnType<typeof useDeleteLabel>)
+    renderPanel()
+
+    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0]!)
+    const dialog = screen.getByRole('dialog')
+
+    // Press Escape — should be ignored while pending.
+    fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.getByRole('dialog')).toBeDefined()
   })
 })

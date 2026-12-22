@@ -58,6 +58,7 @@ function LabelFormDialog({
   submitLabel,
   submitting,
   onSubmit,
+  renameWarning,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -67,6 +68,7 @@ function LabelFormDialog({
   submitLabel: string
   submitting: boolean
   onSubmit: (form: FormState) => Promise<void>
+  renameWarning?: string
 }) {
   const [form, setForm] = useState<FormState>(initial)
   const [error, setError] = useState<string | null>(null)
@@ -124,6 +126,7 @@ function LabelFormDialog({
               className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
+          {renameWarning && <StatusBanner variant="warning">{renameWarning}</StatusBanner>}
           {error && <StatusBanner variant="destructive">{error}</StatusBanner>}
         </div>
         <DialogFooter>
@@ -384,6 +387,7 @@ export function LabelsDictionaryPanel() {
         submitLabel={editing ? 'Save' : 'Create'}
         submitting={createLabel.isPending || updateLabel.isPending}
         onSubmit={handleSubmit}
+        renameWarning={editing ? 'Renaming changes this label on every component that uses it.' : undefined}
       />
 
       <DeleteLabelDialog

@@ -33,6 +33,10 @@ function invalidateLabels(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary'] }).catch(() => {})
   void queryClient.invalidateQueries({ queryKey: ['meta', 'labels-dictionary-full'] }).catch(() => {})
   void queryClient.invalidateQueries({ queryKey: ['meta', 'labels'] }).catch(() => {})
+  // Labels are rendered by value on every component page and the list.  A change
+  // (value rename / description edit) must refresh those pages.
+  void queryClient.invalidateQueries({ queryKey: ['components'] }).catch(() => {})
+  void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'component' }).catch(() => {})
 }
 
 export function useCreateLabel() {
