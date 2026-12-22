@@ -160,15 +160,17 @@ describe('LabelsDictionaryPanel — table', () => {
     expect(screen.getByText('No labels yet.')).toBeDefined()
   })
 
-  it('shows an error block with a Retry button when the query fails', () => {
+  it('shows an error block with a Retry button when the query fails (incl. unsupported API)', () => {
     mockUseFull.mockReturnValue(
-      buildQuery(null, { isError: true, error: new Error('boom') }) as unknown as ReturnType<
+      buildQuery(null, { isError: true, error: new Error('The labels dictionary API is not available') }) as unknown as ReturnType<
         typeof useLabelsDictionaryFull
       >,
     )
     renderPanel()
     expect(screen.getByRole('alert')).toBeDefined()
     expect(screen.getByRole('button', { name: /retry/i })).toBeDefined()
+    expect(screen.queryByRole('button', { name: /add label/i })).toBeNull()
+    expect(screen.queryByText('No labels yet.')).toBeNull()
   })
 })
 
@@ -490,6 +492,24 @@ describe('LabelsDictionaryPanel — delete', () => {
     await user.click(within(dialog).getByRole('button', { name: /^cancel$/i }))
     await waitFor(() => expect(m.base.reset).toHaveBeenCalled())
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('disables the Cancel button while the delete request is in flight', () => {
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<undefined>()
+    m.mutateAsync.mockReturnValue(new Promise<undefined>(() => {})) // never resolves
+    mockUseDelete.mockReturnValue({
+      ...m.base,
+      isPending: true,
+    } as unknown as ReturnType<typeof useDeleteLabel>)
+    renderPanel()
+
+    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0]!)
+    const dialog = screen.getByRole('dialog')
+
+    expect(within(dialog).getByRole('button', { name: /^cancel$/i })).toBeDisabled()
+    // Guard prevents close while the delete request is in flight.
+    expect(screen.getByRole('dialog')).toBeDefined()
   })
 })
 

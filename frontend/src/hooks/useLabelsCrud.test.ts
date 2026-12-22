@@ -53,12 +53,23 @@ describe('useLabelsDictionaryFull', () => {
     expect(client.getQueryState(['meta', 'labels-dictionary-full'])?.status).toBe('success')
   })
 
-  it('treats 404 / 501 as an empty dictionary', async () => {
+  it('treats 404 / 501 as an error (unsupported API)', async () => {
     mockApi.get.mockRejectedValue(new ApiError(404, 'Not Found'))
     const { wrapper } = makeWrapper()
     const { result } = renderHook(() => useLabelsDictionaryFull(), { wrapper })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toEqual([])
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.data).toBeUndefined()
+    expect(result.current.error).toBeInstanceOf(Error)
+    expect((result.current.error as Error).message).toMatch(/not available/i)
+  })
+
+  it('treats 501 / 501 as an error (unsupported API)', async () => {
+    mockApi.get.mockRejectedValue(new ApiError(501, 'Not Implemented'))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(() => useLabelsDictionaryFull(), { wrapper })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.data).toBeUndefined()
+    expect((result.current.error as Error).message).toMatch(/not available/i)
   })
 })
 

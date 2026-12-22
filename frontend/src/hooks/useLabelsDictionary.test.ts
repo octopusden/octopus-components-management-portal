@@ -64,6 +64,44 @@ describe('useLabelsDictionary', () => {
     expect(result.current.data).toEqual([])
   })
 
+  it('falls back to /components/meta/labels/dictionary when /labels returns 404', async () => {
+    mockApi.get
+      .mockRejectedValueOnce(new ApiError(404, 'Not Found'))   // /labels
+      .mockResolvedValueOnce(['alpha', 'beta'])                 // legacy fallback
+    const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual(['alpha', 'beta'])
+    expect(mockApi.get).toHaveBeenNthCalledWith(1, '/labels')
+    expect(mockApi.get).toHaveBeenNthCalledWith(2, '/components/meta/labels/dictionary')
+  })
+
+  it('falls back to /components/meta/labels/dictionary when /labels returns 501', async () => {
+    mockApi.get
+      .mockRejectedValueOnce(new ApiError(501, 'Not Implemented'))
+      .mockResolvedValueOnce(['gamma'])
+    const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual(['gamma'])
+  })
+
+  it('returns [] when both /labels and the legacy endpoint return 404', async () => {
+    mockApi.get
+      .mockRejectedValueOnce(new ApiError(404, 'Not Found'))
+      .mockRejectedValueOnce(new ApiError(404, 'Not Found'))
+    const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual([])
+  })
+
+  it('propagates a non-404/501 error from the legacy fallback', async () => {
+    mockApi.get
+      .mockRejectedValueOnce(new ApiError(404, 'Not Found'))
+      .mockRejectedValueOnce(new ApiError(500, 'Legacy down'))
+    const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.data).toBeUndefined()
+  })
+
   it('propagates other failures as React Query errors', async () => {
     mockApi.get.mockRejectedValue(new ApiError(500, 'Server Down'))
     const { result } = renderHook(() => useLabelsDictionary(), { wrapper: makeWrapper() })

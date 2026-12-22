@@ -9,7 +9,7 @@ export type { LabelCreateRequest, LabelEntry, LabelUpdateRequest } from '../lib/
 // React Query keys on the queryKey, so sharing it would serve the full-object query stale strings.
 const DICTIONARY_FULL_KEY = ['meta', 'labels-dictionary-full'] as const
 
-/** Full labels dictionary as objects — `GET /rest/api/4/labels`. 404/501 → `[]`. */
+/** Full labels dictionary as objects — `GET /rest/api/4/labels`. 404/501 → error. */
 export function useLabelsDictionaryFull() {
   return useQuery({
     queryKey: [...DICTIONARY_FULL_KEY],
@@ -17,7 +17,9 @@ export function useLabelsDictionaryFull() {
       try {
         return await api.get<LabelEntry[]>('/labels')
       } catch (e) {
-        if (e instanceof ApiError && (e.status === 404 || e.status === 501)) return [] as LabelEntry[]
+        if (e instanceof ApiError && (e.status === 404 || e.status === 501)) {
+          throw new Error('The labels dictionary API is not available on this Components Registry version.', { cause: e })
+        }
         throw e
       }
     },

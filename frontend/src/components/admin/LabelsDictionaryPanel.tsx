@@ -236,6 +236,8 @@ function DeleteLabelDialog({
     <Dialog
       open={!!deleteTarget}
       onOpenChange={(o) => {
+        // Keep the dialog open while a delete request is in flight (race guard).
+        if (!o && isPending) return
         if (!o) onCancel()
       }}
     >
