@@ -1541,3 +1541,24 @@ export interface AsCodeSearchResponse {
 /** Roles the "Mine" (CRS `involves`) filter can check. */
 export type InvolvementRole = 'owner' | 'releaseManager' | 'securityChampion'
 export const INVOLVEMENT_ROLES: readonly InvolvementRole[] = ['owner', 'releaseManager', 'securityChampion']
+
+/** One full dictionary entry — the `GET /rest/api/4/labels` element shape. */
+export interface LabelEntry {
+  id: string
+  value: string
+  description: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** POST /rest/api/4/labels body — create a new dictionary entry. */
+export interface LabelCreateRequest {
+  value: string
+  description: string
+}
+
+/** PATCH /rest/api/4/labels/{id} body — both fields optional (JSON merge-patch). */
+export interface LabelUpdateRequest {
+  value?: string
+  description?: string
+}

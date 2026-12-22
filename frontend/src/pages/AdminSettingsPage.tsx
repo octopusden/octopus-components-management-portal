@@ -14,6 +14,7 @@ import { TeamCityCheckoutLayoutPanel } from '../components/admin/TeamCityCheckou
 import { ServiceEventsPanel } from '../components/admin/ServiceEventsPanel'
 import { FeedbackPanel } from '../components/admin/FeedbackPanel'
 import { TemplatesPanel } from '../components/admin/TemplatesPanel'
+import { LabelsDictionaryPanel } from '../components/admin/LabelsDictionaryPanel'
 import { AdminModeArmBar } from '../components/admin/AdminModeArmBar'
 import { RuntimeSection } from '../components/RuntimeSection'
 import { useReloadConfig } from '../hooks/useAdminConfig'
@@ -85,6 +86,7 @@ export function AdminSettingsPage() {
             <TabsTrigger value="field-config">Field Configuration</TabsTrigger>
             <TabsTrigger value="component-defaults">Component Defaults</TabsTrigger>
             <TabsTrigger value="templates">Templates</TabsTrigger>
+            <TabsTrigger value="labels">Labels</TabsTrigger>
             <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
             <TabsTrigger value="events">Events</TabsTrigger>
             <TabsTrigger value="feedback">Feedback</TabsTrigger>
@@ -124,6 +126,20 @@ export function AdminSettingsPage() {
               </p>
               <div className="pt-2">
                 <TemplatesPanel />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="labels" className="mt-4">
+            <div className="rounded-lg border p-6 space-y-2">
+              <h2 className="text-lg font-semibold">Labels</h2>
+              <p className="text-sm text-muted-foreground">
+                The full labels dictionary. Readable by anyone with access to this section; creating,
+                editing and deleting entries additionally needs Admin mode and the EDIT_METADATA
+                permission.
+              </p>
+              <div className="pt-2">
+                <LabelsDictionaryPanel />
               </div>
             </div>
           </TabsContent>

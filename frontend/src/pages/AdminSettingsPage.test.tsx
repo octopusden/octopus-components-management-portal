@@ -91,6 +91,9 @@ vi.mock('@/hooks/useAdminConfig', () => ({
 vi.mock('../components/admin/TemplatesPanel', () => ({
   TemplatesPanel: () => React.createElement('div', { 'data-testid': 'templates-panel-stub' }),
 }))
+vi.mock('../components/admin/LabelsDictionaryPanel', () => ({
+  LabelsDictionaryPanel: () => React.createElement('div', { 'data-testid': 'labels-panel-stub' }),
+}))
 vi.mock('../components/RuntimeSection', () => ({
   RuntimeSection: () => React.createElement('div', { 'data-testid': 'runtime-section-stub' }),
 }))
@@ -197,6 +200,12 @@ describe('AdminSettingsPage tabs', () => {
     renderPage()
     await userEvent.setup().click(screen.getByRole('tab', { name: /Templates/i }))
     expect(screen.getByTestId('templates-panel-stub')).toBeDefined()
+  })
+
+  it('offers a Labels tab that shows the labels dictionary panel', async () => {
+    renderPage()
+    await userEvent.setup().click(screen.getByRole('tab', { name: /^Labels$/i }))
+    expect(screen.getByTestId('labels-panel-stub')).toBeDefined()
   })
 
   it('mounts MigrationPanel when the Maintenance tab is clicked', async () => {
