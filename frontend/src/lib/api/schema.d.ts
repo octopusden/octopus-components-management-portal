@@ -1051,6 +1051,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @deprecated */
         get: operations["getAllLabels"];
         put?: never;
         post?: never;
@@ -1198,6 +1199,26 @@ export interface paths {
         get: operations["getTestComponentNamePatterns"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rest/api/4/components/{idOrName}/distribution/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview which source each distribution path takes for a version
+         * @description Resolves, for a concrete version, whether each distribution.* marker path takes BASE, OVERRIDE or CONFLICT over the candidate overrides and supported versions in the body (an omitted field = the saved state). Nothing is persisted.
+         */
+        post: operations["previewDistribution"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1403,7 +1424,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["getLabelsDictionary"];
+        get: operations["getLabels"];
         put?: never;
         post: operations["createLabel"];
         delete?: never;
@@ -2026,6 +2047,63 @@ export interface components {
             rcVersion: components["schemas"]["ComponentRegistryVersion"];
             releaseVersion: components["schemas"]["ComponentRegistryVersion"];
         };
+        /** @description The source one distribution.* marker path takes for the version. */
+        DistributionPathPreview: {
+            /**
+             * @description Marker attribute, e.g. distribution.maven.
+             * @example distribution.maven
+             */
+            attribute: string;
+            /** @description versionRange of each matching override, byte-for-byte as it was sent or stored. */
+            matchedRanges: string[];
+            /**
+             * @description BASE: no override range contains the version; OVERRIDE: exactly one does; CONFLICT: more than one does (a candidate set has not been through write validation).
+             * @enum {string}
+             */
+            source: "BASE" | "OVERRIDE" | "CONFLICT";
+            /** @description versionRange of each override on this path that does not parse (never matches), byte-for-byte as it was sent or stored. */
+            unevaluableRanges: string[];
+        };
+        /** @description Candidate supported versions, same shape as the supported-versions PUT. */
+        DistributionPreviewCoverage: {
+            /** @description true (or no ranges) = no restriction beyond a bounded base range. */
+            all?: boolean;
+            /** @description Supported ranges; a blank or unparseable range counts as covering. */
+            ranges?: string[];
+        };
+        /** @description One candidate override. Any other field of a PATCH override (id, value, markerChildren) is ignored, so an unfinished draft row does not fail the request. */
+        DistributionPreviewOverride: {
+            /**
+             * @description Marker attribute; an entry without one is ignored.
+             * @example distribution.maven
+             */
+            overriddenAttribute?: string;
+            /**
+             * @description A missing range is read as a blank one: it never matches.
+             * @example [1.0,2.0)
+             */
+            versionRange?: string;
+        };
+        /** @description Distribution preview request: which source each distribution.* marker path takes for `version`, over a candidate override set and candidate supported versions. An omitted field means the saved state. */
+        DistributionPreviewRequest: {
+            /** @description Candidate override set; the full-set list a component PATCH sends is accepted as is. When present it replaces the saved overrides entirely; only entries on distribution.* attributes are evaluated. Omitted = the saved overrides. */
+            fieldOverrides?: components["schemas"]["DistributionPreviewOverride"][];
+            supportedVersions?: components["schemas"]["DistributionPreviewCoverage"];
+            /**
+             * @description The concrete version to resolve. Must contain at least one numeric item, otherwise 400.
+             * @example 1.2-0003
+             */
+            version: string;
+        };
+        /** @description Distribution preview verdict for one version. */
+        DistributionPreviewResponse: {
+            /** @description One entry per distribution.* marker family, in a stable order; empty when supported is false. */
+            paths: components["schemas"]["DistributionPathPreview"][];
+            /** @description false when the version lies outside the supported versions; paths is then empty. */
+            supported: boolean;
+            /** @description The version as sent (trimmed). */
+            version: string;
+        };
         DocLinkRequest: {
             docComponentKey: string;
             majorVersion?: string;
@@ -2314,6 +2392,24 @@ export interface components {
             key: string;
             summary: string;
         };
+        LabelCreateRequest: {
+            description?: string;
+            value: string;
+        };
+        LabelResponse: {
+            /** Format: date-time */
+            createdAt?: string;
+            description?: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            value: string;
+        };
+        LabelUpdateRequest: {
+            description?: string;
+            value?: string;
+        };
         MarkerChildrenPayload: {
             buildToolBeans?: components["schemas"]["BuildToolBeanRequest"][];
             buildWorkingDirectory?: string;
@@ -2388,24 +2484,6 @@ export interface components {
         MigrationStatusResponse: {
             kind?: string;
             running: boolean;
-        };
-        LabelCreateRequest: {
-            description: string;
-            value: string;
-        };
-        LabelEntry: {
-            /** Format: date-time */
-            createdAt: string;
-            description: string | null;
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            updatedAt: string;
-            value: string;
-        };
-        LabelUpdateRequest: {
-            description?: string;
-            value?: string;
         };
         PackageRequest: {
             packageName: string;
@@ -10621,6 +10699,113 @@ export interface operations {
             };
         };
     };
+    previewDistribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idOrName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistributionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributionPreviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Early */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getEditors: {
         parameters: {
             query?: never;
@@ -12397,7 +12582,7 @@ export interface operations {
             };
         };
     };
-    getLabelsDictionary: {
+    getLabels: {
         parameters: {
             query?: never;
             header?: never;
@@ -12412,7 +12597,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LabelEntry"][];
+                    "*/*": components["schemas"]["LabelResponse"][];
                 };
             };
             /** @description Bad Request */
@@ -12442,6 +12627,24 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Early */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
                 headers: {
@@ -12453,6 +12656,24 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12476,16 +12697,25 @@ export interface operations {
         };
         responses: {
             /** @description Created */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LabelEntry"];
+                    "*/*": components["schemas"]["LabelResponse"];
                 };
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12502,8 +12732,53 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Early */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12531,6 +12806,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -12549,8 +12833,53 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Early */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12581,7 +12910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LabelEntry"];
+                    "*/*": components["schemas"]["LabelResponse"];
                 };
             };
             /** @description Bad Request */
@@ -12611,8 +12940,53 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Early */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
