@@ -27,7 +27,7 @@ import { useToast } from '../../hooks/use-toast'
 import { useAdminMode } from '../../lib/adminModeStore'
 import { hasPermission, PERMISSIONS } from '../../lib/auth'
 import { ApiError } from '../../lib/api'
-import type { LabelEntry } from '../../lib/types'
+import type { LabelEntry, LabelUpdateRequest } from '../../lib/types'
 
 /** Human-readable reason for a 409 (duplicate value / in-use) or a 400 (blank / too long). */
 function mutationErrorMessage(e: unknown): string {
@@ -100,7 +100,10 @@ function LabelFormDialog({
             <Input
               id="label-value"
               value={form.value}
-              onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, value: e.target.value }))
+                setError(null)
+              }}
               placeholder="e.g. java-17"
               disabled={submitting}
             />
@@ -112,7 +115,10 @@ function LabelFormDialog({
             <textarea
               id="label-description"
               value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, description: e.target.value }))
+                setError(null)
+              }}
               placeholder="Optional — what this label means."
               disabled={submitting}
               className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -278,7 +284,15 @@ export function LabelsDictionaryPanel() {
 
   const handleSubmit = async (form: FormState) => {
     if (editing) {
-      await updateLabel.mutateAsync({ id: editing.id, body: form })
+      const body: LabelUpdateRequest = {}
+      if (form.value.trim() !== editing.value) body.value = form.value.trim()
+      if ((form.description ?? '').trim() !== (editing.description ?? '')) body.description = (form.description ?? '').trim()
+      if (Object.keys(body).length === 0) {
+        setFormOpen(false)
+        setEditing(null)
+        return
+      }
+      await updateLabel.mutateAsync({ id: editing.id, body })
       toast({ title: 'Label updated' })
     } else {
       await createLabel.mutateAsync(form)

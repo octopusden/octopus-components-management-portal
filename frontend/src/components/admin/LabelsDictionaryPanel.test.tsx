@@ -262,10 +262,31 @@ describe('LabelsDictionaryPanel — create', () => {
 
     await waitFor(() => expect(within(dialog).getByText(/value must not be blank/)).toBeDefined())
   })
+
+  it('clears the error banner when the user modifies a field after a failed submit', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const conflict = new ApiError(409, 'duplicate value', JSON.stringify({ errorMessage: 'duplicate value' }))
+    const m = buildMutation<LabelEntry>()
+    m.mutateAsync.mockRejectedValue(conflict)
+    mockUseCreate.mockReturnValue(m.base as unknown as ReturnType<typeof useCreateLabel>)
+    renderPanel()
+
+    await user.click(screen.getByRole('button', { name: /add label/i }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Value'), 'java-17')
+    await user.click(within(dialog).getByRole('button', { name: /^create$/i }))
+
+    await waitFor(() => expect(within(dialog).getByText(/duplicate value/)).toBeDefined())
+
+    // Type something into the description field — the error banner disappears.
+    await user.type(within(dialog).getByLabelText('Description'), 'a')
+    expect(within(dialog).queryByText(/duplicate value/)).toBeNull()
+  })
 })
 
 describe('LabelsDictionaryPanel — edit', () => {
-  it('opens the form pre-filled and PATCHes via useUpdateLabel on save', async () => {
+  it('sends only the changed value when description is not modified', async () => {
     const user = userEvent.setup()
     useAdminMode.setState({ enabled: true })
     const m = buildMutation<LabelEntry>()
@@ -283,9 +304,74 @@ describe('LabelsDictionaryPanel — edit', () => {
     await waitFor(() =>
       expect(m.mutateAsync).toHaveBeenCalledWith({
         id: 'id-1',
-        body: { value: 'java-21', description: 'Java 17' },
+        body: { value: 'java-21' },
       }),
     )
+  })
+
+  it('sends only the changed description when value is not modified', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<LabelEntry>()
+    mockUseUpdate.mockReturnValue(m.base as unknown as ReturnType<typeof useUpdateLabel>)
+    renderPanel()
+
+    // Edit the second label (k8s, empty description).
+    await user.click(screen.getAllByRole('button', { name: /edit/i })[1]!)
+    const dialog = await screen.findByRole('dialog')
+    const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
+    expect(descInput.value).toBe('')
+
+    fireEvent.change(descInput, { target: { value: 'Kubernetes' } })
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+    await waitFor(() =>
+      expect(m.mutateAsync).toHaveBeenCalledWith({
+        id: 'id-2',
+        body: { description: 'Kubernetes' },
+      }),
+    )
+  })
+
+  it('sends both fields when both are changed', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<LabelEntry>()
+    mockUseUpdate.mockReturnValue(m.base as unknown as ReturnType<typeof useUpdateLabel>)
+    renderPanel()
+
+    await user.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
+    const dialog = await screen.findByRole('dialog')
+    const valueInput = within(dialog).getByLabelText('Value') as HTMLInputElement
+    const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
+
+    fireEvent.change(valueInput, { target: { value: 'java-21' } })
+    fireEvent.change(descInput, { target: { value: 'Java 21 LTS' } })
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+    await waitFor(() =>
+      expect(m.mutateAsync).toHaveBeenCalledWith({
+        id: 'id-1',
+        body: { value: 'java-21', description: 'Java 21 LTS' },
+      }),
+    )
+  })
+
+  it('does not call mutateAsync when nothing was changed (no-op save)', async () => {
+    const user = userEvent.setup()
+    useAdminMode.setState({ enabled: true })
+    const m = buildMutation<LabelEntry>()
+    mockUseUpdate.mockReturnValue(m.base as unknown as ReturnType<typeof useUpdateLabel>)
+    renderPanel()
+
+    await user.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
+    const dialog = await screen.findByRole('dialog')
+    // Save without changing anything.
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+    // No request is sent — the dialog just closes.
+    await waitFor(() => expect(m.mutateAsync).not.toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('handles a label with a null description when editing (no trim crash)', async () => {
@@ -305,16 +391,20 @@ describe('LabelsDictionaryPanel — edit', () => {
     const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
     expect(descInput.value).toBe('')
 
+    // Change value so a diff actually exists.
+    const valueInput = within(dialog).getByLabelText('Value') as HTMLInputElement
+    fireEvent.change(valueInput, { target: { value: 'java-new' } })
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
     await waitFor(() =>
       expect(m.mutateAsync).toHaveBeenCalledWith({
         id: 'id-null',
-        body: { value: 'java', description: '' },
+        body: { value: 'java-new' },
       }),
     )
   })
 
-  it('clears an existing description and PATCHes description as empty string', async () => {
+  it('clears an existing description and sends only description field', async () => {
     const user = userEvent.setup()
     useAdminMode.setState({ enabled: true })
     const m = buildMutation<LabelEntry>()
@@ -331,7 +421,7 @@ describe('LabelsDictionaryPanel — edit', () => {
     await waitFor(() =>
       expect(m.mutateAsync).toHaveBeenCalledWith({
         id: 'id-1',
-        body: { value: 'java-17', description: '' },
+        body: { description: '' },
       }),
     )
   })
@@ -347,6 +437,9 @@ describe('LabelsDictionaryPanel — edit', () => {
 
     await user.click(screen.getAllByRole('button', { name: /edit/i })[0]!)
     const dialog = await screen.findByRole('dialog')
+    // Change the description so a diff triggers a mutation (changed-only logic).
+    const descInput = within(dialog).getByLabelText('Description') as HTMLTextAreaElement
+    fireEvent.change(descInput, { target: { value: 'x'.repeat(300) } })
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
     await waitFor(() => expect(within(dialog).getByText(/value too long/)).toBeDefined())
